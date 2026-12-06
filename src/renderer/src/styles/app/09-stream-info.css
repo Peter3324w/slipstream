@@ -1,5 +1,5 @@
 /* Desktop player: the controls float over the bottom of the picture and show
-   on hover; the channel info sits under the picture, or as a
+   on hover or while paused; the channel info sits under the picture, or as a
    card over its top in theatre mode. Part of app.css. */
 
 .stage.is-desktop .video-wrap > .controls {
@@ -18,12 +18,13 @@
   pointer-events: none;
   transition: opacity 0.2s var(--ease);
 }
-/* Only while the mouse is over the picture - paused or not, and a button
-   clicked a moment ago doesn't hold it up. Tabbing through the controls with
-   the keyboard shows them too. */
+/* On hover or while paused. A button clicked a moment ago doesn't hold them
+   up; only keyboard focus does, for tabbing through them. */
 .stage.is-desktop .video-wrap:hover > .controls,
 .stage.is-desktop .video-wrap > .controls:has(:focus-visible),
-.stage.is-desktop .video-wrap:hover > .stream-card {
+.stage.is-desktop.is-paused .video-wrap > .controls,
+.stage.is-desktop .video-wrap:hover > .stream-card,
+.stage.is-desktop.is-paused .video-wrap > .stream-card {
   opacity: 1;
   pointer-events: auto;
 }
