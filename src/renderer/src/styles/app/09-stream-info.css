@@ -39,9 +39,8 @@
   --video-ar: 1.7778;
   --info-h: 86px;
   container-type: size;
-  /* The picture box is the black, rounded part; the info sits on the frame. */
-  background: transparent;
-  border: 0;
+  /* The stage keeps its black, bordered container around the picture and
+     the info bar. */
 }
 .stage.is-desktop.is-theatre,
 .stage.is-desktop.no-video,
