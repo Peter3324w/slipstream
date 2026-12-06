@@ -226,3 +226,28 @@
 }
 .app.has-tabs > .rail { margin-left: calc(-1 * var(--shell-inset)); }
 .app.has-tabs > .chat { margin-right: calc(-1 * var(--shell-inset)); }
+
+/* The search row's right end, Chrome-style: favourite, favourites list, chat,
+   then the options menu. */
+.toolbar-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.toolbar-btn, .toolbar-actions .chat-menu-trigger {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  color: var(--muted);
+  transition: color 0.15s, background 0.15s;
+}
+.toolbar-btn:hover:not(:disabled), .toolbar-actions .chat-menu-trigger:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.08); }
+.toolbar-btn.is-on { color: var(--text-2); }
+.toolbar-btn:disabled { opacity: 0.4; cursor: default; }
+/* A favourite fills its star, like a bookmarked page in Chrome. */
+.toolbar-btn.is-on svg path:only-child { fill: currentColor; }
+.toolbar-btn:first-child.is-on { color: var(--accent); }
+.toolbar-btn:focus-visible, .toolbar-actions .chat-menu-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

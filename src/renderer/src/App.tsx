@@ -29,6 +29,7 @@ import { ChannelProfile } from './components/ChannelProfile'
 import { WindowControls } from './components/WindowControls'
 import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, vodAge, withTimeout, writeFlag } from './lib/appHelpers'
 import { useSyncedState } from './lib/useSyncedState'
+import { ChatBubble, Rail, Star } from './components/Icons'
 import { useFavourites } from './lib/useFavourites'
 import { useShortcuts } from './lib/useShortcuts'
 
@@ -839,6 +840,44 @@ export default function App({
     if (!chatVisible) toggleChat()
     if (chatVisible || chatCollapsed) toggleChatCollapsed()
   }
+  const toggleRailVisible = (): void => setRailVisible((visible) => {
+    localStorage.setItem(RAIL_KEY, visible ? '0' : '1')
+    return !visible
+  })
+  const isFavourite = channel !== null && favourites.includes(channel)
+  const chatShown = !(chatCollapsed || !chatVisible)
+
+  const menu = (
+    <ChatMenu
+      channel={channel}
+      favourite={channel !== null && favourites.includes(channel)}
+      onFavourite={() => {
+        if (channel) void mutateFavourites(
+          favourites.includes(channel) ? window.slipstream.favourites.remove : window.slipstream.favourites.add,
+          channel
+        )
+      }}
+      railVisible={railVisible}
+      onRail={toggleRailVisible}
+      showSignIn={showSignIn}
+      canSignIn={!!auth}
+      accountLabel={signedIn ? `Account: ${auth?.user?.display ?? 'Twitch'}` : 'Sign in to Twitch'}
+      onSignIn={() => setShowSignInSheet(true)}
+      hudVisible={hudVisible}
+      onHud={() => setHudVisible((visible) => !visible)}
+      collapsed={chatCollapsed || !chatVisible}
+      onCollapse={toggleChatPanel}
+      vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
+      synced={chatSync}
+      onSync={toggleChatSync}
+      emotesOn={twitchEmotes || emoteProviders.length > 0}
+      onEmotes={() => setAllEmotes(!(twitchEmotes || emoteProviders.length > 0))}
+      emoteBytes={emoteBytes}
+      bytes={chatBytes}
+      closed={chatClosed}
+      onConnection={chatClosed ? openChat : closeChat}
+    />
+  )
 
   return (
     <div
@@ -881,7 +920,28 @@ export default function App({
           </button>
         </form>
 
-        {!tabBar && <WindowControls />}
+        {tabBar ? (
+          // Chrome-style: the three things reached for most, then the menu.
+          <div className="toolbar-actions">
+            <button className={`toolbar-btn ${isFavourite ? 'is-on' : ''}`} disabled={!channel}
+              title={channel ? (isFavourite ? 'Remove from favourites' : 'Add to favourites') : 'Open a channel to add it to favourites'}
+              aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={isFavourite}
+              onClick={() => {
+                if (channel) void mutateFavourites(isFavourite ? window.slipstream.favourites.remove : window.slipstream.favourites.add, channel)
+              }}>
+              <Star size={18} />
+            </button>
+            <button className={`toolbar-btn ${railVisible ? 'is-on' : ''}`} onClick={toggleRailVisible}
+              title={`${railVisible ? 'Hide' : 'Show'} favourites  (B)`} aria-label="Show favourites" aria-pressed={railVisible}>
+              <Rail size={18} />
+            </button>
+            <button className={`toolbar-btn ${chatShown ? 'is-on' : ''}`} onClick={toggleChatPanel}
+              title={`${chatShown ? 'Collapse' : 'Expand'} chat`} aria-label="Show chat" aria-pressed={chatShown}>
+              <ChatBubble size={18} />
+            </button>
+            {menu}
+          </div>
+        ) : <WindowControls />}
       </header>
 
       {/* With tabs, the top row is the browser-style tab strip and the window
@@ -997,40 +1057,7 @@ export default function App({
       </main>
 
       <ChatPane
-        menu={
-          <ChatMenu
-            channel={channel}
-            favourite={channel !== null && favourites.includes(channel)}
-            onFavourite={() => {
-              if (channel) void mutateFavourites(
-                favourites.includes(channel) ? window.slipstream.favourites.remove : window.slipstream.favourites.add,
-                channel
-              )
-            }}
-            railVisible={railVisible}
-            onRail={() => setRailVisible((visible) => {
-              localStorage.setItem(RAIL_KEY, visible ? '0' : '1')
-              return !visible
-            })}
-            showSignIn={showSignIn}
-            canSignIn={!!auth}
-            accountLabel={signedIn ? `Account: ${auth?.user?.display ?? 'Twitch'}` : 'Sign in to Twitch'}
-            onSignIn={() => setShowSignInSheet(true)}
-            hudVisible={hudVisible}
-            onHud={() => setHudVisible((visible) => !visible)}
-            collapsed={chatCollapsed || !chatVisible}
-            onCollapse={toggleChatPanel}
-            vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
-            synced={chatSync}
-            onSync={toggleChatSync}
-            emotesOn={twitchEmotes || emoteProviders.length > 0}
-            onEmotes={() => setAllEmotes(!(twitchEmotes || emoteProviders.length > 0))}
-            emoteBytes={emoteBytes}
-            bytes={chatBytes}
-            closed={chatClosed}
-            onConnection={chatClosed ? openChat : closeChat}
-          />
-        }
+        menu={tabBar ? null : menu}
         logRef={logRef}
         state={chatState}
         channel={channel}

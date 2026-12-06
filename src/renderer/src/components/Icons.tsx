@@ -81,6 +81,12 @@ export const Gauge = ({ size = 16 }: P): React.JSX.Element => (
   </svg>
 )
 
+export const ChatBubble = ({ size = 16 }: P): React.JSX.Element => (
+  <svg {...base(size)}>
+    <path d="M4.5 5.5h15v10h-8l-4 3.5v-3.5h-3z" />
+  </svg>
+)
+
 export const Layers = ({ size = 16 }: P): React.JSX.Element => (
   <svg {...base(size)}>
     <path d="M12 3.5l8 4.5-8 4.5-8-4.5z" />
