@@ -214,6 +214,8 @@
 /* Float the bar over the picture in fullscreen, so hiding it hands the space
    back to the video instead of leaving a dead strip under it. */
 .mobile-player.is-fullscreen .stage .controls {
+  background: linear-gradient(to top, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0));
+  padding-top: 24px;
   position: absolute;
   left: 0;
   right: 0;

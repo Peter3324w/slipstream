@@ -1,7 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ThemePicker } from './ThemePicker'
-import { data } from './EmoteToggle'
 import { ChevronLeft, ChevronRight, Clock, Gauge, Palette, Power, Rail, Smile, Star, User } from './Icons'
+
+// Bytes as B, KB or MB, for the chat and emote data readouts.
+function data(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
 
 interface Props {
   channel: string | null

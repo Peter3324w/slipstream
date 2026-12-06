@@ -59,7 +59,7 @@ export function Controls(props: Props): React.JSX.Element {
   const qualityLabel = fixed ? `${active?.label ?? props.levels[0]?.label ?? 'Quality'} · Fixed` : props.pinnedLabel ?? (active ? `Auto · ${active.label}` : 'Auto')
 
   return (
-    <div className="controls glass-panel">
+    <div className="controls">
       <button
         className="ctl"
         onClick={props.onPlayPause}

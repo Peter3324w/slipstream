@@ -74,23 +74,10 @@ export const VolumeOff = ({ size = 16 }: P): React.JSX.Element => (
   </svg>
 )
 
-export const Live = ({ size = 16 }: P): React.JSX.Element => (
-  <svg {...base(size)}>
-    <circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none" />
-    <path d="M6.8 17.2a7.5 7.5 0 0 1 0-10.4M17.2 6.8a7.5 7.5 0 0 1 0 10.4" />
-  </svg>
-)
-
 export const Gauge = ({ size = 16 }: P): React.JSX.Element => (
   <svg {...base(size)}>
     <path d="M4 18a8 8 0 1 1 16 0" />
     <path d="M12 18l4-5" />
-  </svg>
-)
-
-export const ChatBubble = ({ size = 16 }: P): React.JSX.Element => (
-  <svg {...base(size)}>
-    <path d="M4.5 5.5h15v10h-8l-4 3.5v-3.5h-3z" />
   </svg>
 )
 
@@ -115,13 +102,6 @@ export const Alert = ({ size = 22 }: P): React.JSX.Element => (
   </svg>
 )
 
-export const ChatOff = ({ size = 16 }: P): React.JSX.Element => (
-  <svg {...base(size)}>
-    <path d="M4.5 5.5h15v10h-8l-4 3.5v-3.5h-3z" />
-    <path d="M3.5 3.5l17 17" />
-  </svg>
-)
-
 export const Power = ({ size = 14 }: P): React.JSX.Element => (
   <svg {...base(size)}>
     <path d="M12 4.5v7" />
@@ -131,12 +111,6 @@ export const Power = ({ size = 14 }: P): React.JSX.Element => (
 
 export const Star = ({ size = 16 }: P): React.JSX.Element => (
   <svg {...base(size)}>
-    <path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.9-3.8 5.4-.8z" />
-  </svg>
-)
-
-export const StarOn = ({ size = 16 }: P): React.JSX.Element => (
-  <svg {...base(size)} fill="currentColor">
     <path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.9-3.8 5.4-.8z" />
   </svg>
 )
