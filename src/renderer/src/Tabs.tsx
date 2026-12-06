@@ -25,6 +25,25 @@ const STATE_LABEL: Record<TabInfo['state'], string> = {
   error: 'Could not play'
 }
 
+/**
+ * The tab's icon, like a browser favicon: the channel picture (or its initial),
+ * a spinning ring while loading, and a red dot in the corner when it is live.
+ */
+function TabIcon({ info }: { info: TabInfo }): React.JSX.Element | null {
+  if (info.state === 'idle') return null
+  if (info.state === 'loading') return <span className="tab-icon tab-spinner" aria-hidden="true" />
+  return (
+    <span className="tab-icon" aria-hidden="true">
+      {info.avatar ? (
+        <img src={info.avatar} alt="" decoding="async" />
+      ) : (
+        <span className="tab-initial">{info.label.charAt(0).toUpperCase()}</span>
+      )}
+      {info.state !== 'vod' && <span className="tab-dot" />}
+    </span>
+  )
+}
+
 export function Tabs(): React.JSX.Element {
   const [tabs, setTabs] = useState<Tab[]>(() => [newTab()])
   const [activeId, setActiveId] = useState(() => tabs[0].id)
@@ -94,7 +113,7 @@ export function Tabs(): React.JSX.Element {
   const bar = (
     <div className="tab-strip" role="tablist" aria-label="Tabs">
       {tabs.map((tab) => {
-        const tabInfo = info[tab.id] ?? { label: tab.initial ?? 'New tab', state: tab.initial ? 'loading' : 'idle' }
+        const tabInfo: TabInfo = info[tab.id] ?? { label: tab.initial ?? 'New tab', state: tab.initial ? 'loading' : 'idle', avatar: null }
         const state = STATE_LABEL[tabInfo.state]
         return (
           <div
@@ -108,7 +127,7 @@ export function Tabs(): React.JSX.Element {
               if (e.button === 1) close(tab.id)
             }}
           >
-            {tabInfo.state !== 'idle' && <span className="tab-dot" aria-hidden="true" />}
+            <TabIcon info={tabInfo} />
             <span className="tab-label">{tabInfo.label}</span>
             <button
               className="tab-close"

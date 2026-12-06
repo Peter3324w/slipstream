@@ -1,60 +1,84 @@
-/* The tab bar: a row above the player and chat (the rail spans past it, since
-   favourites belong to the window, not to a tab). Part of app.css. */
+/* Browser-style tabs: the top row of the window holds the tabs, + and the
+   window buttons; the wordmark and search sit in the row below. Part of app.css. */
 
 .app.has-tabs {
-  grid-template-rows: 48px 34px minmax(0, 1fr);
+  padding-top: 6px;
+  row-gap: 8px;
+  grid-template-rows: 36px 48px minmax(0, 1fr);
   grid-template-areas:
+    "tabs tabs tabs"
     "titlebar titlebar titlebar"
-    "rail tabs tabs"
     "rail stage chat";
 }
 .app.has-tabs.rail-hidden {
-  grid-template-areas: "titlebar titlebar" "tabs tabs" "stage chat";
+  grid-template-areas: "tabs tabs" "titlebar titlebar" "stage chat";
 }
 .app.has-tabs.chat-hidden {
-  grid-template-areas: "titlebar titlebar" "rail tabs" "rail stage";
+  grid-template-areas: "tabs tabs" "titlebar titlebar" "rail stage";
 }
 .app.has-tabs.rail-hidden.chat-hidden {
-  grid-template-areas: "titlebar" "tabs" "stage";
+  grid-template-areas: "tabs" "titlebar" "stage";
 }
-/* The rail starts at the tab row, so it lines up with the top of the bar. */
-.app.has-tabs .rail { grid-row: 2 / 4; }
 
 .tab-page { height: 100%; }
 .tab-page[hidden] { display: none; }
 
-.tab-strip-area { grid-area: tabs; min-width: 0; }
+/* The empty part of the row drags the window, like a browser's tab strip. */
+.tab-row {
+  grid-area: tabs;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  -webkit-app-region: drag;
+}
+.tab-row .window-controls { border-left: 0; padding-left: 0; }
 
 .tab-strip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 100%;
+  flex: 0 1 auto;
   min-width: 0;
+  height: 100%;
   overflow: hidden;
 }
 
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 200px;
-  min-width: 72px;
-  height: 100%;
-  padding: 0 6px 0 14px;
+  width: 230px;
+  flex: 0 1 auto;
+  min-width: 56px;
+  height: 34px;
+  padding: 0 6px 0 12px;
   border-radius: var(--r-md);
-  border: 1px solid transparent;
   color: var(--muted);
   font-size: 13px;
-  cursor: pointer;
-  transition: color 0.15s, background 0.15s, border-color 0.15s;
+  cursor: default;
+  -webkit-app-region: no-drag;
+  transition: color 0.15s, background 0.15s;
 }
-.tab:hover { color: var(--text-2); background: rgb(var(--wash-rgb) / 0.04); }
+.tab:hover { color: var(--text-2); background: rgb(var(--wash-rgb) / 0.05); }
 .tab.is-active {
   color: var(--text);
-  background: var(--surface);
-  border-color: var(--stroke-soft);
+  background: var(--card-2);
 }
+
+/* A hairline between tabs, hidden beside the active or hovered one. */
+.tab + .tab::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: var(--stroke);
+  transition: opacity 0.15s;
+}
+.tab.is-active::before, .tab.is-active + .tab::before,
+.tab:hover::before, .tab:hover + .tab::before { opacity: 0; }
 
 .tab-label {
   flex: 1;
@@ -64,13 +88,46 @@
   white-space: nowrap;
 }
 
-/* Same language as the rail: red is live, grey a past broadcast, pulsing while
-   loading, and the danger colour hollow when it could not play. */
-.tab-dot { width: 7px; height: 7px; border-radius: 99px; flex: none; background: var(--muted); }
-.tab.is-live .tab-dot { background: var(--danger); }
-.tab.is-loading .tab-dot { background: var(--accent); animation: tab-pulse 1s ease-in-out infinite alternate; }
-.tab.is-error .tab-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--danger); }
-@keyframes tab-pulse { from { opacity: 0.35; } to { opacity: 1; } }
+.tab-icon {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 99px;
+}
+.tab-icon img, .tab-initial {
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  display: block;
+}
+.tab-initial {
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--card-2);
+  color: var(--text-2);
+}
+.tab.is-active .tab-initial { background: rgb(var(--wash-rgb) / 0.12); }
+/* Live: a red dot in the corner, like the rail. Could not play: a red ring. */
+.tab-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.tab.is-active .tab-dot { box-shadow: 0 0 0 2px var(--card-2); }
+.tab.is-error .tab-dot { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--danger), 0 0 0 2px var(--bg); }
+.tab-spinner {
+  border: 2px solid rgb(var(--wash-rgb) / 0.15);
+  border-top-color: var(--accent);
+  animation: spin 0.7s linear infinite;
+}
 
 .tab-close {
   width: 22px; height: 22px;
@@ -85,21 +142,27 @@
   transition: opacity 0.15s, background 0.15s, color 0.15s;
 }
 .tab:hover .tab-close, .tab.is-active .tab-close, .tab-close:focus-visible { opacity: 1; }
-.tab-close:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.1); }
+.tab-close:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.12); }
 
 .tab-new {
   width: 30px; height: 30px;
+  margin-left: 4px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 99px;
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1;
   color: var(--muted);
+  -webkit-app-region: no-drag;
   transition: color 0.15s, background 0.15s;
 }
 .tab-new:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.08); }
 
+/* The drag area after + pushes the window buttons to the right edge. */
+.tab-row::after { content: ""; flex: 1; order: 1; }
+.tab-row .window-controls { order: 2; }
+
 @media (prefers-reduced-motion: reduce) {
-  .tab.is-loading .tab-dot { animation: none; }
+  .tab-spinner { animation: none; }
 }

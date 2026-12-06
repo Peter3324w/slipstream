@@ -64,6 +64,8 @@ const VOD_CHAT_NOTE = 'Replaying chat as it was said. Pause or seek and it follo
 export interface TabInfo {
   label: string
   state: 'idle' | 'loading' | 'live' | 'vod' | 'error'
+  /** The channel's picture when it is a favourite (the rail already has it). */
+  avatar: string | null
 }
 
 interface AppProps {
@@ -741,16 +743,17 @@ export default function App({
   }, [phase, active])
 
   useEffect(() => {
-    const info: TabInfo =
+    const info: Omit<TabInfo, 'avatar'> & { login: string | null } =
       phase.kind === 'playing'
-        ? { label: phase.stream.channel.author, state: phase.stream.kind === 'vod' ? 'vod' : 'live' }
+        ? { label: phase.stream.channel.author, state: phase.stream.kind === 'vod' ? 'vod' : 'live', login: phase.stream.channel.login }
         : phase.kind === 'resolving'
-          ? { label: phase.channel, state: 'loading' }
+          ? { label: phase.channel, state: 'loading', login: channel }
           : phase.kind === 'error'
-            ? { label: channel ?? 'Error', state: 'error' }
-            : { label: profileLogin ?? 'New tab', state: 'idle' }
-    onInfoRef.current?.(info)
-  }, [phase, channel, profileLogin])
+            ? { label: channel ?? 'Error', state: 'error', login: channel }
+            : { label: profileLogin ?? 'New tab', state: 'idle', login: profileLogin }
+    const avatar = info.login ? (rows.find((r) => r.login === info.login)?.avatar ?? null) : null
+    onInfoRef.current?.({ label: info.label, state: info.state, avatar })
+  }, [phase, channel, profileLogin, rows])
 
   // A new, empty tab is for typing a channel: put the cursor in the search box.
   useEffect(() => {
@@ -878,10 +881,17 @@ export default function App({
           </button>
         </form>
 
-        <WindowControls />
+        {!tabBar && <WindowControls />}
       </header>
 
-      {tabBar && <div className="tab-strip-area">{tabBar}</div>}
+      {/* With tabs, the top row is the browser-style tab strip and the window
+          buttons; the wordmark and search sit in the row below it. */}
+      {tabBar && (
+        <div className="tab-row">
+          {tabBar}
+          <WindowControls />
+        </div>
+      )}
 
       <Favourites
         channels={rows}
