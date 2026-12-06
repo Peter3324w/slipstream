@@ -68,9 +68,7 @@ input { font: inherit; color: inherit; }
   min-width: 0;
   position: relative;
   z-index: 30;
-  background: var(--surface);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--panel-radius);
+  /* No card: the bar sits straight on the window, so only the panels below float. */
   -webkit-app-region: drag;
 }
 .titlebar > * { -webkit-app-region: no-drag; }

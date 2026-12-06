@@ -796,7 +796,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     <div
       className={`app ${profileLogin ? 'is-browsing' : ''} ${railVisible ? '' : 'rail-hidden'} ${railCollapsed ? 'rail-collapsed' : ''} ${chatCollapsed || !chatVisible ? 'chat-collapsed' : ''}`}
     >
-      <header className="titlebar glass-panel">
+      <header className="titlebar">
         {onHome && <button className="mobile-back" aria-label="Back to home" onClick={() => { stop(); onHome() }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h14" /></svg>
         </button>}
