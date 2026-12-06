@@ -99,7 +99,7 @@
 .channel-action-icon { display: inline-flex; flex: none; }
 .channel-favourite[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
 .channel-profile-error { color: var(--danger); font-size: 13px; margin: 0 0 16px; }
-.app.is-browsing > .chat, .app.is-browsing .stage > .video-wrap, .app.is-browsing .stage > .controls { display: none; }
+.app.is-browsing > .chat, .app.is-browsing .stage > .video-area, .app.is-browsing .stage > .video-wrap, .app.is-browsing .stage > .controls { display: none; }
 .app.is-browsing > .stage { grid-column: 2 / -1; }
 .app.is-browsing.rail-hidden > .stage { grid-column: 1 / -1; }
 .vods-note { font-size: 14px; color: var(--muted); }

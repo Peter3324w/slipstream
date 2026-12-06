@@ -27,10 +27,39 @@
   pointer-events: auto;
 }
 
-/* With nothing under the picture (theatre, or no stream yet) it is the whole
-   rounded player. */
-.stage.is-desktop.is-theatre .video-wrap,
-.stage.is-desktop.no-video .video-wrap { border-radius: calc(var(--panel-radius) - 1px); }
+/* The phone app lays the video box out itself; only desktop has the area. */
+.video-area { display: contents; }
+
+/* Desktop: the video box is exactly the picture's shape (16:9 until the
+   stream says otherwise), as large as fits above the info bar, and the bar
+   starts right under it; spare height goes below both. The controls and the
+   card therefore sit on the picture itself. With no bar (theatre, fullscreen,
+   nothing playing) the picture is centred. */
+.stage.is-desktop {
+  --video-ar: 1.7778;
+  --info-h: 86px;
+  container-type: size;
+  /* The picture box is the black, rounded part; the info sits on the frame. */
+  background: transparent;
+  border: 0;
+}
+.stage.is-desktop.is-theatre,
+.stage.is-desktop.no-video,
+.stage.is-desktop:fullscreen {
+  --info-h: 0px;
+  justify-content: center;
+}
+.stage.is-desktop .video-wrap {
+  flex: none;
+  align-self: center;
+  width: min(100cqw, (100cqh - var(--info-h)) * var(--video-ar));
+  height: min(100cqh - var(--info-h), 100cqw / var(--video-ar));
+  background: #000;
+  border-radius: calc(var(--panel-radius) - 1px);
+}
+.stage.is-desktop.no-video .video-wrap { width: 100%; height: 100%; }
+.stage.is-desktop .stream-bar { height: var(--info-h); align-self: stretch; }
+
 
 /* --------------------------------------------------- info under the picture */
 

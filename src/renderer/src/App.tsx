@@ -617,6 +617,22 @@ export default function App({
     return () => { targetRef.current = null }
   }, [initialWatch, start])
 
+  // The picture's shape, for sizing its box on desktop (see 09-stream-info.css).
+  useEffect(() => {
+    const video = videoRef.current
+    const stage = stageRef.current
+    if (!video || !stage) return
+    const measure = (): void => {
+      if (video.videoWidth && video.videoHeight) stage.style.setProperty('--video-ar', String(video.videoWidth / video.videoHeight))
+    }
+    video.addEventListener('loadedmetadata', measure)
+    video.addEventListener('resize', measure)
+    return () => {
+      video.removeEventListener('loadedmetadata', measure)
+      video.removeEventListener('resize', measure)
+    }
+  }, [])
+
   // video element -> react state
   useEffect(() => {
     const video = videoRef.current
@@ -1047,6 +1063,9 @@ export default function App({
             </span>
           </header>
         )}
+        {/* On desktop the area centres a box the exact shape of the picture, so the
+            controls and the theatre card sit on the picture, not on black bars. */}
+        <div className="video-area">
         <div className="video-wrap" ref={wrapRef}>
           <video ref={videoRef} playsInline />
           {zoom.scale > 1 && (
@@ -1076,6 +1095,7 @@ export default function App({
             <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} />
           )}
           {desktop && controls}
+        </div>
         </div>
         {desktop && stream && !inTheatre && (
           <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} />
