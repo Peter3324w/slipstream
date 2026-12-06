@@ -1089,12 +1089,13 @@ export default function App({
             />
           )}
           {hudVisible && <MemoryHud />}
-          {desktop && stream && inTheatre && (
-            <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} />
-          )}
           {desktop && controls}
         </div>
         </div>
+        {/* Theatre: the card hangs from the player's top edge, not the picture's. */}
+        {desktop && stream && inTheatre && (
+          <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} />
+        )}
         {desktop && stream && !inTheatre && (
           <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} />
         )}

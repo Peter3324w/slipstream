@@ -23,8 +23,8 @@
 .stage.is-desktop .video-wrap:hover > .controls,
 .stage.is-desktop .video-wrap > .controls:has(:focus-visible),
 .stage.is-desktop.is-paused .video-wrap > .controls,
-.stage.is-desktop .video-wrap:hover > .stream-card,
-.stage.is-desktop.is-paused .video-wrap > .stream-card {
+.stage.is-desktop:hover > .stream-card,
+.stage.is-desktop.is-paused > .stream-card {
   opacity: 1;
   pointer-events: auto;
 }
@@ -167,7 +167,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px 30px;
+  /* Room to breathe from the player's top edge and sides. */
+  padding: 22px 26px 36px;
+  border-radius: inherit;
   background: linear-gradient(to bottom, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0));
 }
 .stream-card .stream-avatar { width: 48px; height: 48px; }
