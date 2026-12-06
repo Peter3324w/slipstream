@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import App, { type TabInfo } from './App'
-import { Volume, VolumeOff } from './components/Icons'
+import { Grid, Volume, VolumeOff } from './components/Icons'
+import { MultiView } from './multiview/MultiView'
 
 /*
  * Browser-style tabs on the desktop. Each tab is a whole player (video, chat,
@@ -14,11 +15,13 @@ interface Tab {
   id: string
   /** A channel to open as soon as the tab mounts (Ctrl+click on a favourite). */
   initial?: string
+  /** A multi-view tab: a grid of up to nine live streams. */
+  multi?: boolean
 }
 
 // Random rather than counted, so ids stay unique even if this module reloads
 // while tabs are open (live reload in dev).
-const newTab = (initial?: string): Tab => ({ id: `tab-${crypto.randomUUID().slice(0, 13)}`, initial })
+const newTab = (initial?: string, multi = false): Tab => ({ id: `tab-${crypto.randomUUID().slice(0, 13)}`, initial, multi })
 
 const STATE_LABEL: Record<TabInfo['state'], string> = {
   idle: '',
@@ -33,6 +36,7 @@ const STATE_LABEL: Record<TabInfo['state'], string> = {
  * a spinning ring while loading, and a red dot in the corner when it is live.
  */
 function TabIcon({ info }: { info: TabInfo }): React.JSX.Element | null {
+  if (info.multi) return <span className="tab-icon tab-grid" aria-hidden="true"><Grid size={16} />{info.state === 'live' && <span className="tab-dot" />}</span>
   if (info.state === 'idle') return null
   if (info.state === 'loading') return <span className="tab-icon tab-spinner" aria-hidden="true" />
   return (
@@ -62,8 +66,8 @@ export function Tabs(): React.JSX.Element {
   }, [tabs, activeId])
 
   /** Opens a tab. A channel opened from a favourite stays in the background. */
-  const open = useCallback((initial?: string): void => {
-    const tab = newTab(initial)
+  const open = useCallback((initial?: string, multi = false): void => {
+    const tab = newTab(initial, multi)
     setTabs((list) => {
       const at = list.findIndex((t) => t.id === activeRef.current)
       const next = [...list]
@@ -110,6 +114,7 @@ export function Tabs(): React.JSX.Element {
       const key = e.key.toLowerCase()
       if (key === 't' && !e.shiftKey) open()
       else if (key === 'w' && !e.shiftKey) close(activeRef.current)
+      else if (key === 'm' && e.shiftKey) open(undefined, true)
       else if (key === 'tab') setActiveId(list[(at + (e.shiftKey ? -1 : 1) + list.length) % list.length].id)
       else if (/^[1-9]$/.test(key) && !e.shiftKey) setActiveId((key === '9' ? list[list.length - 1] : (list[Number(key) - 1] ?? list[list.length - 1])).id)
       else return
@@ -122,7 +127,9 @@ export function Tabs(): React.JSX.Element {
   const bar = (
     <div className="tab-strip" role="tablist" aria-label="Tabs">
       {tabs.map((tab) => {
-        const tabInfo: TabInfo = info[tab.id] ?? { label: tab.initial ?? 'New tab', state: tab.initial ? 'loading' : 'idle', avatar: null }
+        const tabInfo: TabInfo = info[tab.id] ?? (tab.multi
+          ? { label: 'Multi-view', state: 'idle', avatar: null, multi: true }
+          : { label: tab.initial ?? 'New tab', state: tab.initial ? 'loading' : 'idle', avatar: null })
         const state = STATE_LABEL[tabInfo.state]
         return (
           <div
@@ -169,6 +176,9 @@ export function Tabs(): React.JSX.Element {
       <button className="tab-new" onClick={() => open()} title="New tab  (Ctrl+T)" aria-label="New tab">
         +
       </button>
+      <button className="tab-new tab-new-multi" onClick={() => open(undefined, true)} title="New multi-view tab  (Ctrl+Shift+M)" aria-label="New multi-view tab">
+        <Grid size={16} />
+      </button>
     </div>
   )
 
@@ -176,6 +186,15 @@ export function Tabs(): React.JSX.Element {
     <>
       {tabs.map((tab) => (
         <div key={tab.id} className="tab-page" hidden={tab.id !== activeId}>
+          {tab.multi ? (
+            <MultiView
+              slot={tab.id}
+              tabBar={bar}
+              tabMuted={!!muted[tab.id]}
+              onInfo={(next) => setInfo((all) => ({ ...all, [tab.id]: next }))}
+              onOpenInNewTab={open}
+            />
+          ) : (
           <App
             slot={tab.id}
             active={tab.id === activeId}
@@ -185,6 +204,7 @@ export function Tabs(): React.JSX.Element {
             onInfo={(next) => setInfo((all) => ({ ...all, [tab.id]: next }))}
             onOpenInNewTab={open}
           />
+          )}
         </div>
       ))}
     </>

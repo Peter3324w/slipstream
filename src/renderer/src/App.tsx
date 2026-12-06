@@ -29,6 +29,8 @@ import { ChannelProfile } from './components/ChannelProfile'
 import { WindowControls } from './components/WindowControls'
 import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, vodAge, withTimeout, writeFlag } from './lib/appHelpers'
 import { useSyncedState } from './lib/useSyncedState'
+import { CHAT_COLLAPSED_KEY, RAIL_COLLAPSED_KEY, RAIL_KEY, THEATRE_KEY } from './lib/layout'
+import { SearchForm } from './components/SearchForm'
 import { ChatBubble, Rail } from './components/Icons'
 import { StreamInfo } from './components/StreamInfo'
 import { useFavourites } from './lib/useFavourites'
@@ -43,11 +45,6 @@ type Phase =
 const VOLUME_KEY = 'slipstream.volume'
 const QUALITY_KEY = 'slipstream.quality'
 const CHAT_CLOSED_KEY = 'slipstream.chatClosed'
-const RAIL_KEY = 'slipstream.rail'
-/** Collapsed is not hidden: the panel stays on screen as a slim strip. */
-const RAIL_COLLAPSED_KEY = 'slipstream.railCollapsed'
-const CHAT_COLLAPSED_KEY = 'slipstream.chatCollapsed'
-const THEATRE_KEY = 'slipstream.theatre'
 /**
  * Sign-in is optional in a way the rest of this app is not: watching, reading
  * chat, emotes and favourites all work with no account. It is only needed to
@@ -69,6 +66,8 @@ export interface TabInfo {
   state: 'idle' | 'loading' | 'live' | 'vod' | 'error'
   /** The channel's picture when it is a favourite (the rail already has it). */
   avatar: string | null
+  /** A multi-view tab, drawn with a grid icon. */
+  multi?: boolean
 }
 
 interface AppProps {
@@ -974,33 +973,7 @@ export default function App({
           Slipstream
         </div>
 
-        <form
-          className="channel-form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            browse(input)
-          }}
-        >
-          <input
-            ref={inputRef}
-            className="channel-input"
-            placeholder="Search"
-            aria-label="Search for a channel or Twitch video"
-            title="Enter a channel name or Twitch video link"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            spellCheck={false}
-            autoComplete="off"
-          />
-          <button className="channel-search-button" type="submit" disabled={!input.trim()}
-            title="Search" aria-label="Search">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <circle cx="10.5" cy="10.5" r="7.5" />
-              <path d="m16 16 5 5" />
-            </svg>
-          </button>
-        </form>
+        <SearchForm inputRef={inputRef} value={input} onChange={setInput} onSubmit={browse} />
 
         {tabBar ? (
           // Chrome-style: the panel toggles, then the menu. Favouriting lives in
