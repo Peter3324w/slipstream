@@ -29,17 +29,6 @@
   display: block;
   object-fit: contain;
 }
-/* Every stream playing sound wears the accent. */
-.multi-tile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 2px transparent;
-  transition: box-shadow 0.2s var(--ease);
-}
-.multi-tile.has-audio::after { box-shadow: inset 0 0 0 2px var(--accent); }
 .multi-tile:fullscreen { border-radius: 0; }
 
 .multi-tile-note {
@@ -210,12 +199,17 @@
 .multi-volume-pop::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
 .multi-volume:hover .multi-volume-pop,
 .multi-volume:focus-within .multi-volume-pop { opacity: 1; pointer-events: auto; }
-.multi-volume-pop input {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 4px;
-  height: 84px;
-  background: linear-gradient(to top, #fff var(--fill), rgb(255 255 255 / 0.25) var(--fill));
+/* A plain horizontal slider turned upright: the vertical writing mode drew
+   the track twice. Its box is the upright size; the input spins inside it. */
+.multi-volume-track { position: relative; width: 16px; height: 84px; }
+.multi-volume-track input {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 84px;
+  height: 4px;
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 
 /* Quality: a list rising out of its button. */

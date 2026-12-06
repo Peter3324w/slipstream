@@ -200,13 +200,15 @@ export function MultiTile({
           <div className="multi-volume">
             <div className="multi-volume-pop">
               <span>{Math.round(volume * 100)}</span>
-              <input type="range" min={0} max={1} step={0.01} value={volume}
-                aria-label={`${name} volume`} style={{ '--fill': `${volume * 100}%` } as React.CSSProperties}
-                onChange={(e) => {
-                  const v = Number(e.target.value)
-                  onVolume(v)
-                  if (v > 0 && !sound) onSound()
-                }} />
+              <span className="multi-volume-track">
+                <input type="range" min={0} max={1} step={0.01} value={volume}
+                  aria-label={`${name} volume`} aria-orientation="vertical" style={{ '--fill': `${volume * 100}%` } as React.CSSProperties}
+                  onChange={(e) => {
+                    const v = Number(e.target.value)
+                    onVolume(v)
+                    if (v > 0 && !sound) onSound()
+                  }} />
+              </span>
             </div>
             <button className={`multi-tile-btn ${audible ? 'is-on' : ''}`} onClick={onSound}
               title={audible ? 'Mute this stream' : 'Play this stream\'s sound'}
