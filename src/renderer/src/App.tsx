@@ -76,8 +76,10 @@ interface AppProps {
   onHome?: () => void
   /** Which tab this is, so main keeps each tab's stream apart. */
   slot?: string
-  /** False while another tab is in front: sound off, shortcuts and title left to it. */
+  /** False while another tab is in front: shortcuts and title are left to it. */
   active?: boolean
+  /** Muted from the tab bar's speaker button; a background tab otherwise keeps its sound. */
+  tabMuted?: boolean
   /** The tab bar, drawn above the player and chat. */
   tabBar?: ReactNode
   onInfo?: (info: TabInfo) => void
@@ -86,7 +88,7 @@ interface AppProps {
 }
 
 export default function App({
-  initialWatch, onHome, slot = 'main', active = true, tabBar, onInfo, onOpenInNewTab
+  initialWatch, onHome, slot = 'main', active = true, tabMuted = false, tabBar, onInfo, onOpenInNewTab
 }: AppProps = {}): React.JSX.Element {
   /** The tabbed desktop window, as opposed to the phone app's single player. */
   const desktop = tabBar !== undefined
@@ -691,10 +693,10 @@ export default function App({
     const video = videoRef.current
     if (!video) return
     video.volume = volume
-    // A tab in the background keeps playing, silently.
-    video.muted = muted || !active
+    // Every tab plays its sound unless it is muted from the tab bar.
+    video.muted = muted || tabMuted
     localStorage.setItem(VOLUME_KEY, String(volume))
-  }, [volume, muted, active])
+  }, [volume, muted, tabMuted])
 
   // The buffer's floor and the live edge both move on their own, and MSE fires
   // no event when they do, so the bar has to be driven by polling. timeupdate

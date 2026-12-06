@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import App, { type TabInfo } from './App'
+import { Volume, VolumeOff } from './components/Icons'
 
 /*
  * Browser-style tabs on the desktop. Each tab is a whole player (video, chat,
  * its own stream in main) kept mounted while hidden, so a tab in the
- * background keeps playing with its sound off and switching back is instant.
+ * background keeps playing, sound included (each tab has a speaker button to
+ * mute it), and switching back is instant.
  * The panel layout and the favourites are shared by all tabs.
  */
 
@@ -14,8 +16,9 @@ interface Tab {
   initial?: string
 }
 
-let counter = 0
-const newTab = (initial?: string): Tab => ({ id: `tab-${++counter}`, initial })
+// Random rather than counted, so ids stay unique even if this module reloads
+// while tabs are open (live reload in dev).
+const newTab = (initial?: string): Tab => ({ id: `tab-${crypto.randomUUID().slice(0, 13)}`, initial })
 
 const STATE_LABEL: Record<TabInfo['state'], string> = {
   idle: '',
@@ -48,6 +51,8 @@ export function Tabs(): React.JSX.Element {
   const [tabs, setTabs] = useState<Tab[]>(() => [newTab()])
   const [activeId, setActiveId] = useState(() => tabs[0].id)
   const [info, setInfo] = useState<Record<string, TabInfo>>({})
+  /** Tabs muted from their speaker button. */
+  const [muted, setMuted] = useState<Record<string, boolean>>({})
   // Read by the key handler and close(), which are bound once.
   const tabsRef = useRef(tabs)
   const activeRef = useRef(activeId)
@@ -77,6 +82,10 @@ export function Tabs(): React.JSX.Element {
     if (typeof window.slipstream?.release === 'function') void window.slipstream.release(id).catch(() => undefined)
     const rest = list.filter((t) => t.id !== id)
     setInfo((all) => {
+      const { [id]: _closed, ...others } = all
+      return others
+    })
+    setMuted((all) => {
       const { [id]: _closed, ...others } = all
       return others
     })
@@ -129,6 +138,20 @@ export function Tabs(): React.JSX.Element {
           >
             <TabIcon info={tabInfo} />
             <span className="tab-label">{tabInfo.label}</span>
+            {(tabInfo.state === 'live' || tabInfo.state === 'vod') && (
+              <button
+                className={`tab-audio ${muted[tab.id] ? 'is-muted' : ''}`}
+                aria-label={muted[tab.id] ? `Unmute ${tabInfo.label}` : `Mute ${tabInfo.label}`}
+                aria-pressed={!!muted[tab.id]}
+                title={muted[tab.id] ? 'Unmute this tab' : 'Mute this tab'}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setMuted((all) => ({ ...all, [tab.id]: !all[tab.id] }))
+                }}
+              >
+                {muted[tab.id] ? <VolumeOff size={14} /> : <Volume size={14} />}
+              </button>
+            )}
             <button
               className="tab-close"
               aria-label={`Close ${tabInfo.label}`}
@@ -156,6 +179,7 @@ export function Tabs(): React.JSX.Element {
           <App
             slot={tab.id}
             active={tab.id === activeId}
+            tabMuted={!!muted[tab.id]}
             initialWatch={tab.initial}
             tabBar={bar}
             onInfo={(next) => setInfo((all) => ({ ...all, [tab.id]: next }))}
