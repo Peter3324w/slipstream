@@ -29,7 +29,7 @@ import { ChannelProfile } from './components/ChannelProfile'
 import { WindowControls } from './components/WindowControls'
 import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, vodAge, withTimeout, writeFlag } from './lib/appHelpers'
 import { useSyncedState } from './lib/useSyncedState'
-import { ChatBubble, Rail, Star } from './components/Icons'
+import { ChatBubble, Rail } from './components/Icons'
 import { StreamInfo } from './components/StreamInfo'
 import { useFavourites } from './lib/useFavourites'
 import { useShortcuts } from './lib/useShortcuts'
@@ -1000,14 +1000,9 @@ export default function App({
         </form>
 
         {tabBar ? (
-          // Chrome-style: the three things reached for most, then the menu.
+          // Chrome-style: the panel toggles, then the menu. Favouriting lives in
+          // the channel info under (or, in theatre, over) the picture.
           <div className="toolbar-actions">
-            <button className={`toolbar-btn ${isFavourite ? 'is-on' : ''}`} disabled={!channel}
-              title={channel ? (isFavourite ? 'Remove from favourites' : 'Add to favourites') : 'Open a channel to add it to favourites'}
-              aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={isFavourite}
-              onClick={toggleFavourite}>
-              <Star size={18} />
-            </button>
             <button className={`toolbar-btn ${railShown ? 'is-on' : ''}`}
               onClick={() => {
                 // In theatre mode the column is folded away; asking for it leaves theatre.

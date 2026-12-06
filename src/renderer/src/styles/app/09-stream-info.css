@@ -173,6 +173,10 @@
 .stream-card .stream-avatar { width: 48px; height: 48px; }
 .stream-card .stream-name { color: #fff; }
 .stream-card .stream-title { color: rgb(255 255 255 / 0.9); }
+/* The heart sits at the card's right, on the picture. */
+.stream-card .stream-text { flex: 1; min-width: 0; }
+.stream-card .stream-fav { flex: none; align-self: flex-start; background: rgb(0 0 0 / 0.45); color: #fff; }
+.stream-card .stream-fav.is-on { color: var(--danger); }
 .stream-sub { font-size: 13px; color: rgb(255 255 255 / 0.85); }
 .stream-sub b { color: var(--accent); font-weight: 600; }
 

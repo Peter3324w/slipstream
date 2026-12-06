@@ -84,6 +84,14 @@ export function StreamInfo({ stream, variant, favourite, onFavourite }: Props): 
     </span>
   )
 
+  const heart = (
+    <button className={`stream-fav ${favourite ? 'is-on' : ''}`} onClick={onFavourite}
+      title={favourite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={favourite}
+      aria-label={favourite ? 'Remove from favourites' : 'Add to favourites'}>
+      <Heart size={16} filled={favourite} />
+    </button>
+  )
+
   if (variant === 'card') {
     return (
       <div className="stream-card">
@@ -97,6 +105,7 @@ export function StreamInfo({ stream, variant, favourite, onFavourite }: Props): 
               : <>{recorded(stream.video?.recordedAt)}{game && <> · {game}</>}</>}
           </div>
         </div>
+        {heart}
       </div>
     )
   }
@@ -110,11 +119,7 @@ export function StreamInfo({ stream, variant, favourite, onFavourite }: Props): 
         {game && <div className="stream-game">{game}</div>}
       </div>
       <div className="stream-side">
-        <button className={`stream-fav ${favourite ? 'is-on' : ''}`} onClick={onFavourite}
-          title={favourite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={favourite}
-          aria-label={favourite ? 'Remove from favourites' : 'Add to favourites'}>
-          <Heart size={16} filled={favourite} />
-        </button>
+        {heart}
         <div className="stream-stats">
           {live ? (
             <>
