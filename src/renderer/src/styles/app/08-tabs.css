@@ -4,7 +4,7 @@
 /* Like Chrome: the tab row (frame) and the search row (toolbar) form one
    container. The rows touch, so the panels below take the gap themselves. */
 .app.has-tabs {
-  padding-top: 8px;
+  padding-top: 0;
   row-gap: 0;
   grid-template-rows: 40px 48px minmax(0, 1fr);
   grid-template-areas:
@@ -24,11 +24,18 @@
 
 .app.has-tabs > .rail, .app.has-tabs > .stage, .app.has-tabs > .chat { margin-top: var(--panel-gap); }
 
+/* The container does not float: it runs to the window's top, left and right
+   edges (the negative margins cancel the window padding), and only a hairline
+   under the search row separates it from the floating panels. */
+.app.has-tabs > .titlebar, .app.has-tabs > .tab-row {
+  margin-inline: calc(-1 * var(--shell-inset));
+}
 .app.has-tabs > .titlebar {
   background: var(--card-2);
-  border: 1px solid var(--stroke-soft);
-  border-top: 0;
-  border-radius: 0 0 var(--panel-radius) var(--panel-radius);
+  border: 0;
+  border-bottom: 1px solid var(--stroke-soft);
+  border-radius: 0;
+  padding-inline: var(--shell-inset);
 }
 
 .tab-page { height: 100%; }
@@ -41,11 +48,9 @@
   align-items: stretch;
   gap: 8px;
   min-width: 0;
-  padding: 0 8px 0 14px;
+  padding: 0 6px 0 calc(var(--shell-inset) - 2px);
   background: var(--surface);
-  border: 1px solid var(--stroke-soft);
-  border-bottom: 0;
-  border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+  border-radius: 0;
   -webkit-app-region: drag;
 }
 .tab-row .window-controls { border-left: 0; padding-left: 0; align-self: center; }
