@@ -88,6 +88,12 @@ export const ChatBubble = ({ size = 16 }: P): React.JSX.Element => (
 )
 
 /** Theatre mode: a wide picture with the side column folded away. */
+export const Plus = ({ size = 16 }: P): React.JSX.Element => (
+  <svg {...base(size)}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+)
+
 export const Grid = ({ size = 16 }: P): React.JSX.Element => (
   <svg {...base(size)}>
     <rect x="3" y="4" width="8" height="7" rx="1.5" />

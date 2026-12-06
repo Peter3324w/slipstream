@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import App, { type TabInfo } from './App'
-import { Grid, Volume, VolumeOff } from './components/Icons'
+import { Grid, Plus, Volume, VolumeOff } from './components/Icons'
 import { MultiView } from './multiview/MultiView'
 
 /*
@@ -174,7 +174,7 @@ export function Tabs(): React.JSX.Element {
         )
       })}
       <button className="tab-new" onClick={() => open()} title="New tab  (Ctrl+T)" aria-label="New tab">
-        +
+        <Plus size={16} />
       </button>
       <button className="tab-new tab-new-multi" onClick={() => open(undefined, true)} title="New multi-view tab  (Ctrl+Shift+M)" aria-label="New multi-view tab">
         <Grid size={16} />
