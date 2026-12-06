@@ -6,13 +6,22 @@
 .multi-stage {
   overflow: hidden;
   padding: 4px;
+  container-type: size;
+  justify-content: center;
+  align-items: center;
 }
 
+/* Every tile is 16:9, so the pictures sit the grid gap apart instead of
+   floating in black bars: the grid is as large as fits the player at the
+   shape its columns and rows make, and is centred in it. */
 .multi-grid {
-  flex: 1;
-  min-height: 0;
+  --gap: 4px;
   display: grid;
-  gap: 4px;
+  gap: var(--gap);
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  width: min(100cqw, (100cqh - (var(--rows) - 1) * var(--gap)) * 16 / 9 * var(--cols) / var(--rows) + (var(--cols) - 1) * var(--gap));
+  height: min(100cqh, (100cqw - (var(--cols) - 1) * var(--gap)) * 9 / 16 * var(--rows) / var(--cols) + (var(--rows) - 1) * var(--gap));
 }
 
 .multi-tile {

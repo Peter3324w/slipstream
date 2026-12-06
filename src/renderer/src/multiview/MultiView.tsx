@@ -168,7 +168,7 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
 
       <main className="stage multi-stage">
         {tiles.length ? (
-          <div className="multi-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${gridRows}, minmax(0, 1fr))` }}>
+          <div className="multi-grid" style={{ '--cols': columns, '--rows': gridRows } as React.CSSProperties}>
             {tiles.map((tile) => (
               <MultiTile
                 key={tile.id}
