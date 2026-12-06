@@ -12,10 +12,11 @@ import { useSyncedState } from '../lib/useSyncedState'
 import { MultiTile, type TileState } from './MultiTile'
 
 /*
- * A tab that splits the player into up to nine live streams. Channels are
- * added from the favourites column (a click adds instead of switching) or the
- * search box. One tile plays its sound at a time; click a tile to move it.
- * Double-click a tile for fullscreen.
+ * A tab that splits the player into up to nine streams, live or past
+ * broadcasts. Channels are added from the favourites column (a click adds
+ * instead of switching) or the search box, which also takes video links.
+ * Any tiles can play sound, each at its own volume; the first starts with
+ * sound and the rest start quiet. Double-click a tile for fullscreen.
  */
 
 export const MAX_TILES = 9
@@ -23,7 +24,13 @@ export const MAX_TILES = 9
 interface Tile {
   /** Stable per tile, so React keeps its player when others come and go. */
   id: string
-  login: string
+  /** A channel login or "videos/<id>": what the tile resolves. */
+  target: string
+}
+
+interface Sound {
+  on: boolean
+  volume: number
 }
 
 interface Props {
@@ -45,7 +52,7 @@ let tileCounter = 0
 
 export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Props): React.JSX.Element {
   const [tiles, setTiles] = useState<Tile[]>([])
-  const [audioId, setAudioId] = useState<string | null>(null)
+  const [sound, setSound] = useState<Record<string, Sound>>({})
   const [states, setStates] = useState<Record<string, TileState>>({})
   const [input, setInput] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -53,41 +60,43 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
   const { favourites, rows, mutateFavourites } = useFavourites()
   const [railVisible, setRailVisible] = useSyncedState(RAIL_KEY, () => localStorage.getItem(RAIL_KEY) !== '0')
   const [railCollapsed, setRailCollapsed] = useSyncedState(RAIL_COLLAPSED_KEY, () => readFlag(RAIL_COLLAPSED_KEY))
-  const [volume] = useState(() => Number(localStorage.getItem('slipstream.volume') ?? 0.6))
+  const startVolume = Number(localStorage.getItem('slipstream.volume') ?? 0.6)
 
   // Read by add/remove, which the favourites column holds on to.
   const tilesRef = useRef(tiles)
-  const audioRef = useRef(audioId)
   const onInfoRef = useRef(onInfo)
   useEffect(() => {
     tilesRef.current = tiles
-    audioRef.current = audioId
     onInfoRef.current = onInfo
-  }, [tiles, audioId, onInfo])
+  }, [tiles, onInfo])
 
   const add = useCallback((raw: string): void => {
     const target = parseWatchInput(raw)
     if (!target) { setNotice('That does not look like a channel name.'); return }
-    if (target.kind === 'vod') { setNotice('Multi-view plays live channels; open videos in a normal tab.'); return }
+    const key = target.kind === 'vod' ? `videos/${target.id}` : target.login
     const list = tilesRef.current
-    if (list.some((t) => t.login === target.login)) { setNotice(`${target.login} is already here.`); return }
+    if (list.some((t) => t.target === key)) { setNotice(target.kind === 'vod' ? 'That video is already here.' : `${key} is already here.`); return }
     if (list.length >= MAX_TILES) { setNotice(`Multi-view holds up to ${MAX_TILES} streams. Remove one first.`); return }
-    const tile = { id: `${slot}-v${++tileCounter}`, login: target.login }
+    const tile = { id: `${slot}-v${++tileCounter}`, target: key }
     const next = [...list, tile]
     tilesRef.current = next
     setTiles(next)
     setNotice(null)
     setInput('')
     // The first stream gets the sound; later ones start quiet.
-    if (!audioRef.current) { audioRef.current = tile.id; setAudioId(tile.id) }
-  }, [slot])
+    setSound((all) => ({ ...all, [tile.id]: { on: !Object.values(all).some((s) => s.on), volume: startVolume } }))
+  }, [slot, startVolume])
 
   const remove = (id: string): void => {
     const rest = tilesRef.current.filter((t) => t.id !== id)
     tilesRef.current = rest
     setTiles(rest)
-    // Hand the sound to the first remaining stream rather than to nobody.
-    if (audioRef.current === id) { audioRef.current = rest[0]?.id ?? null; setAudioId(audioRef.current) }
+    setSound((all) => {
+      const { [id]: gone, ...others } = all
+      // The only stream with sound went: hand it to the first one left.
+      if (gone?.on && rest[0] && !Object.values(others).some((s) => s.on)) others[rest[0].id] = { ...others[rest[0].id], on: true }
+      return others
+    })
     setStates((all) => {
       const { [id]: _gone, ...others } = all
       return others
@@ -105,7 +114,7 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
     const values = Object.values(states)
     onInfoRef.current({
       label: tiles.length ? `Multi-view (${tiles.length})` : 'Multi-view',
-      state: values.includes('live') ? 'live' : values.includes('loading') ? 'loading' : 'idle',
+      state: values.includes('live') ? 'live' : values.includes('vod') ? 'vod' : values.includes('loading') ? 'loading' : 'idle',
       avatar: null,
       multi: true
     })
@@ -117,7 +126,8 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
   })
 
   const { columns, rows: gridRows } = gridFor(tiles.length)
-  const here = new Set(tiles.map((t) => t.login))
+  const here = new Set(tiles.map((t) => t.target))
+  const avatarOf = (login: string): string | null => rows.find((r) => r.login === login)?.avatar ?? null
   const liveToAdd = rows.filter((r) => r.live && !here.has(r.login))
 
   return (
@@ -128,7 +138,7 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
           Slipstream
         </div>
         <SearchForm inputRef={inputRef} value={input} onChange={setInput} onSubmit={add}
-          placeholder={`Add a channel (${tiles.length}/${MAX_TILES})`} label="Add a channel to multi-view" />
+          placeholder={`Add a channel or video link (${tiles.length}/${MAX_TILES})`} label="Add a channel to multi-view" />
         <div className="toolbar-actions">
           <button className={`toolbar-btn ${railVisible ? 'is-on' : ''}`} onClick={toggleRail}
             title={`${railVisible ? 'Hide' : 'Show'} favourites`} aria-label="Show favourites" aria-pressed={railVisible}>
@@ -162,13 +172,18 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
             {tiles.map((tile) => (
               <MultiTile
                 key={tile.id}
-                login={tile.login}
+                target={tile.target}
                 slot={tile.id}
-                audio={audioId === tile.id}
+                sound={sound[tile.id]?.on ?? false}
+                volume={sound[tile.id]?.volume ?? startVolume}
                 tabMuted={tabMuted}
-                volume={volume}
-                avatar={rows.find((r) => r.login === tile.login)?.avatar ?? null}
-                onAudio={() => setAudioId(tile.id)}
+                avatar={avatarOf}
+                onSound={() => setSound((all) => {
+                  const now = all[tile.id] ?? { on: false, volume: startVolume }
+                  // Unmuting at zero would stay silent; bring it back to a hearable level.
+                  return { ...all, [tile.id]: { on: !now.on || now.volume === 0, volume: now.volume === 0 ? 0.5 : now.volume } }
+                })}
+                onVolume={(volume) => setSound((all) => ({ ...all, [tile.id]: { on: all[tile.id]?.on ?? false, volume } }))}
                 onClose={() => remove(tile.id)}
                 onState={(state) => setStates((all) => (all[tile.id] === state ? all : { ...all, [tile.id]: state }))}
               />
@@ -177,7 +192,7 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
         ) : (
           <div className="multi-empty">
             <h2>Multi-view</h2>
-            <p>Watch up to {MAX_TILES} live channels side by side. Click a favourite on the left or search above to add one.</p>
+            <p>Watch up to {MAX_TILES} streams side by side. Click a favourite on the left, or search above for a channel or paste a video link.</p>
             {liveToAdd.length > 0 && (
               <div className="multi-picks">
                 {liveToAdd.slice(0, 9).map((r) => (
