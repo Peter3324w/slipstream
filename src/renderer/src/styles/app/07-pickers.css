@@ -158,7 +158,6 @@
 }
 
 @media (max-width: 900px) {
-  .app { --shell-inset: 12px; --panel-gap: 8px; --panel-radius: 20px; }
   .wordmark { font-size: 12px; gap: 6px; padding-left: 0; }
   .titlebar-actions { gap: 0; }
   .titlebar-actions .ctl { padding-inline: 6px; }

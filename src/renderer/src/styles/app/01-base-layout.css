@@ -69,8 +69,7 @@ input { font: inherit; color: inherit; }
   position: relative;
   z-index: 30;
   background: var(--surface);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--panel-radius);
+  border-bottom: 1px solid var(--stroke-soft);
   -webkit-app-region: drag;
 }
 .titlebar > * { -webkit-app-region: no-drag; }

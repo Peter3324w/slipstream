@@ -9,8 +9,7 @@
   flex-direction: column;
   min-height: 0;
   background: var(--surface);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--panel-radius);
+  border-right: 1px solid var(--stroke-soft);
 }
 .app.rail-hidden .rail { display: none; }
 

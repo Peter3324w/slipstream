@@ -92,9 +92,11 @@
   --chat-w: 320px;
   /* Width of a side panel folded to a strip. */
   --strip-w: 40px;
-  --shell-inset: 16px;
-  --panel-gap: 12px;
-  --panel-radius: 24px;
+  /* Panels sit flush and fill the window, split by hairlines, rather than
+     floating as separate rounded cards. */
+  --shell-inset: 0px;
+  --panel-gap: 0px;
+  --panel-radius: 0px;
 
   --font: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: "Cascadia Mono", ui-monospace, "SF Mono", Menlo, monospace;

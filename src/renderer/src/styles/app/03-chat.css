@@ -9,8 +9,7 @@
   flex-direction: column;
   min-height: 0;
   background: var(--surface);
-  border: 1px solid var(--stroke-soft);
-  border-radius: var(--panel-radius);
+  border-left: 1px solid var(--stroke-soft);
 }
 .app.chat-hidden .chat { display: none; }
 
