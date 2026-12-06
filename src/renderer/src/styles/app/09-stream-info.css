@@ -179,3 +179,7 @@
 @media (prefers-reduced-motion: reduce) {
   .stage.is-desktop .video-wrap > .controls, .stage.is-desktop .stream-card { transition: none; }
 }
+
+/* On the picture, a chosen quality (and theatre when on) read in white, not
+   the accent: coloured text over video is hard to read. */
+.stage.is-desktop .video-wrap > .controls .ctl.is-pinned { color: #fff; }
