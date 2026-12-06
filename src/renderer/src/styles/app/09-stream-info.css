@@ -187,3 +187,34 @@
 /* On the picture, a chosen quality (and theatre when on) read in white, not
    the accent: coloured text over video is hard to read. */
 .stage.is-desktop .video-wrap > .controls .ctl.is-pinned { color: #fff; }
+
+/* Theatre mode: only the player and the chat. The tab row, the search row
+   and the favourites column go, and so does the chat's header; T or Escape
+   brings them back. Collapsed or closed chat leaves the player alone. */
+.app.has-tabs.is-theatre {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "stage chat";
+}
+.app.has-tabs.is-theatre.chat-collapsed,
+.app.has-tabs.is-theatre.chat-hidden {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "stage";
+}
+.app.is-theatre > .tab-row,
+.app.is-theatre > .titlebar,
+.app.is-theatre .chat-head,
+.app.is-theatre.chat-collapsed > .chat { display: none; }
+/* With the tab row gone, the gap above the panels still moves the window. */
+.app.is-theatre::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: var(--panel-gap);
+  z-index: 100;
+  -webkit-app-region: drag;
+}
+
+/* The theatre button is filled while theatre mode is on. */
+.ctl-theatre.is-on,
+.ctl-theatre.is-on:hover { background: #fff; color: #000; }

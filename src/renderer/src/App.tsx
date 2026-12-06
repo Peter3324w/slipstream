@@ -853,7 +853,8 @@ export default function App({
     requestStop,
     toggleHud: () => setHudVisible((v) => !v),
     resetZoom,
-    toggleTheatre: desktop ? toggleTheatre : undefined
+    toggleTheatre: desktop ? toggleTheatre : undefined,
+    leaveTheatre: desktop && theatre ? toggleTheatre : undefined
   })
 
   // --------------------------------------------------------------- view
@@ -960,7 +961,7 @@ export default function App({
 
   return (
     <div
-      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${railShown ? '' : 'rail-hidden'} ${railCollapsed ? 'rail-collapsed' : ''} ${chatCollapsed || !chatVisible ? 'chat-collapsed' : ''}`}
+      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${railShown ? '' : 'rail-hidden'} ${inTheatre ? 'is-theatre' : ''} ${railCollapsed ? 'rail-collapsed' : ''} ${chatCollapsed || !chatVisible ? 'chat-collapsed' : ''}`}
     >
       <header className="titlebar">
         {onHome && <button className="mobile-back" aria-label="Back to home" onClick={() => { stop(); onHome() }}>

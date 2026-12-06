@@ -15,6 +15,8 @@ export interface ShortcutActions {
   resetZoom: () => void
   /** Desktop only. */
   toggleTheatre?: () => void
+  /** Desktop only, set while theatre mode is on: Escape leaves it. */
+  leaveTheatre?: () => void
 }
 
 /**
@@ -56,6 +58,10 @@ export function useShortcuts(next: ShortcutActions): void {
         case 'arrowright':
           e.preventDefault()
           actions.current.seek(10)
+          break
+        case 'escape':
+          // Fullscreen takes Escape for itself.
+          if (!document.fullscreenElement) actions.current.leaveTheatre?.()
           break
         case 'l':
           actions.current.jumpLive()

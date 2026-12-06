@@ -123,8 +123,8 @@ export function Controls(props: Props): React.JSX.Element {
       </div>
 
       {props.onTheatre && (
-        <button className={`ctl ${props.theatre ? 'is-pinned' : ''}`} onClick={props.onTheatre}
-          title={props.theatre ? 'Leave theatre mode  (T)' : 'Theatre mode  (T)'} aria-pressed={props.theatre} aria-label="Theatre mode">
+        <button className={`ctl ctl-theatre ${props.theatre ? 'is-on' : ''}`} onClick={props.onTheatre}
+          title={props.theatre ? 'Leave theatre mode  (T or Esc)' : 'Theatre mode  (T)'} aria-pressed={props.theatre} aria-label="Theatre mode">
           <Theatre size={16} />
         </button>
       )}
