@@ -99,7 +99,7 @@
 .channel-action-icon { display: inline-flex; flex: none; }
 .channel-favourite[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); }
 .channel-profile-error { color: var(--danger); font-size: 13px; margin: 0 0 16px; }
-.app.is-browsing > .chat, .app.is-browsing .stage > .video-wrap, .app.is-browsing .stage > .controls { display: none; }
+.app.is-browsing > .chat, .app.is-browsing .stage > .video-area, .app.is-browsing .stage > .video-wrap, .app.is-browsing .stage > .controls { display: none; }
 .app.is-browsing > .stage { grid-column: 2 / -1; }
 .app.is-browsing.rail-hidden > .stage { grid-column: 1 / -1; }
 .vods-note { font-size: 14px; color: var(--muted); }
@@ -142,7 +142,28 @@
   background: transparent;
   border-radius: 0 0 calc(var(--panel-radius) - 1px) calc(var(--panel-radius) - 1px);
   flex-shrink: 0;
+  position: relative;
 }
+
+/* The pause buffer's status floats just above the bar, over the picture's
+   corner, so a long message never squeezes the seek bar. */
+.controls-status {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 6px);
+  max-width: min(420px, calc(100% - 24px));
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.72);
+  color: var(--text-2);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+  z-index: 5;
+}
+.controls-status.is-error { color: var(--danger); }
 
 /* Nothing to control until a stream or VOD is on screen (loading has its own
    Cancel), so the bar goes and the picture area takes its height. */

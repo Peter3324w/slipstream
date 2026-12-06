@@ -18,14 +18,16 @@
  * protocol doing the same: both put megabytes a second of copying on the hot path
  * of the one app whose whole point is not doing that. So instead the response gets
  * the header it is missing - for exactly one directory, the one the VOD being
- * watched lives in, revoked as soon as another is resolved.
+ * watched lives in, revoked as soon as another is resolved. Each tab (a "slot")
+ * holds its own grant, so a VOD in one tab keeps playing while another tab
+ * changes channel.
  *
  * Nothing here opens a door the renderer did not already have: it can request
  * these URLs today, it just cannot read the answer. The scope is the narrow part.
  */
 
-/** Absolute URL prefixes - the directory each media playlist sits in. */
-let allowed: string[] = []
+/** Per tab: absolute URL prefixes - the directory each media playlist sits in. */
+const grants = new Map<string, string[]>()
 
 /**
  * Register the CDN directory this VOD streams from, read off its master playlist.
@@ -34,7 +36,7 @@ let allowed: string[] = []
  * beside their playlist as relative names (`0.mp4`), so the directory covers the
  * whole VOD and nothing else.
  */
-export function allowVod(masterPlaylist: string, alsoBeside: string[] = []): void {
+export function allowVod(masterPlaylist: string, alsoBeside: string[] = [], slot = 'main'): void {
   const next = new Set<string>()
   // `alsoBeside` is for files the VOD needs that the master does not name - the
   // seek-preview sheets, which live in a directory of their own.
@@ -48,7 +50,7 @@ export function allowVod(masterPlaylist: string, alsoBeside: string[] = []): voi
       // A line that is not a URL is not our business.
     }
   }
-  allowed = [...next]
+  grants.set(slot, [...next])
 }
 
 /** Whether a URL is on the CDN the renderer's CSP reaches. See csp.ts. */
@@ -61,21 +63,22 @@ export function onVodCdn(url: string): boolean {
   }
 }
 
-/** Called when playback stops, so the grant does not outlive what needed it. */
-export function clearVodAccess(): void {
-  allowed = []
+/** Called when a tab's playback stops, so its grant does not outlive what needed it. */
+export function clearVodAccess(slot = 'main'): void {
+  grants.delete(slot)
 }
 
 export function vodRequestAllowed(url: string): boolean {
-  return allowed.some((prefix) => url.startsWith(prefix))
+  for (const prefixes of grants.values()) if (prefixes.some((prefix) => url.startsWith(prefix))) return true
+  return false
 }
 
 /**
  * True when the master points somewhere the renderer's CSP does not reach, which
  * would otherwise show up as a player that never starts. See csp.ts.
  */
-export function vodOutsideCdn(): string | null {
-  for (const prefix of allowed) {
+export function vodOutsideCdn(slot = 'main'): string | null {
+  for (const prefix of grants.get(slot) ?? []) {
     const host = new URL(prefix).hostname
     if (!host.endsWith('.cloudfront.net')) return host
   }

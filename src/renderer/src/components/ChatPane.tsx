@@ -78,8 +78,8 @@ export function ChatPane(props: Props): React.JSX.Element {
         </button>
         {!props.collapsed && (
           <>
-            <span className="chat-name" title={props.channel ? `#${props.channel}` : undefined}>
-              {props.channel ? `#${props.channel}` : 'Chat'}
+            <span className="chat-name" title={props.channel ? `${props.channel}'s stream chat` : undefined}>
+              {props.channel ? 'Stream chat' : 'Chat'}
             </span>
             <span className={`chat-state is-${dot}`} title={`Chat ${label}`}>
               {showState && label}

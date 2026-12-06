@@ -13,10 +13,14 @@ export interface ShortcutActions {
   requestStop: () => void
   toggleHud: () => void
   resetZoom: () => void
+  /** Desktop only. */
+  toggleTheatre?: () => void
+  /** Desktop only, set while theatre mode is on: Escape leaves it. */
+  leaveTheatre?: () => void
 }
 
 /**
- * The player's keyboard shortcuts: Space, arrows, L, M, C, B, X, F2 and 0.
+ * The player's keyboard shortcuts: Space, arrows, L, M, C, B, T, X, F2 and 0.
  * The listener is added once and reads the latest actions from a ref, so a
  * new closure from the App each render never re-binds it.
  */
@@ -30,6 +34,9 @@ export function useShortcuts(next: ShortcutActions): void {
     const onKey = (e: KeyboardEvent): void => {
       // Let the modal's focused buttons and Escape handle keys normally.
       if (actions.current.blocked) return
+      // Ctrl/Alt/Cmd combinations belong to the tabs (Ctrl+T, Ctrl+W) and to
+      // copying text (Ctrl+C), not to the player.
+      if (e.ctrlKey || e.altKey || e.metaKey) return
       const target = e.target as HTMLElement | null
       // Only bail for real text entry. Bailing for every input meant that once
       // you touched the volume slider, every shortcut silently stopped working.
@@ -52,6 +59,10 @@ export function useShortcuts(next: ShortcutActions): void {
           e.preventDefault()
           actions.current.seek(10)
           break
+        case 'escape':
+          // Fullscreen takes Escape for itself.
+          if (!document.fullscreenElement) actions.current.leaveTheatre?.()
+          break
         case 'l':
           actions.current.jumpLive()
           break
@@ -73,6 +84,9 @@ export function useShortcuts(next: ShortcutActions): void {
           break
         case '0':
           actions.current.resetZoom()
+          break
+        case 't':
+          actions.current.toggleTheatre?.()
           break
       }
     }

@@ -218,9 +218,28 @@ export class Player {
 
   pauseSnapshot(): { rendition: string; programDateTime: number } | null {
     const hls = this.hls
-    const date = this.playingDate()
-    const rendition = hls?.levels[hls.currentLevel]?.attrs.VIDEO
+    if (!hls) return null
+    // currentLevel is -1 for a moment around a quality switch; the level being
+    // loaded is the same stream at another size and names the same moment.
+    const level = hls.levels[hls.currentLevel] ?? hls.levels[hls.loadLevel] ?? hls.levels[hls.nextLoadLevel]
+    const rendition = level?.attrs.VIDEO
+    const date = this.playingDate() ?? this.nearestDate(level?.details?.fragments ?? [])
     return rendition && date !== null ? { rendition, programDateTime: date } : null
+  }
+
+  /**
+   * hls.js only dates the frame on screen when the segment playing carries its
+   * own timestamp tag. When it doesn't, the nearest segment that does, plus the
+   * distance from it, names the same moment to well under a second.
+   */
+  private nearestDate(fragments: { start: number; programDateTime: number | null }[]): number | null {
+    const now = this.video.currentTime
+    let best: { start: number; programDateTime: number } | null = null
+    for (const f of fragments) {
+      if (f.programDateTime === null) continue
+      if (!best || Math.abs(f.start - now) < Math.abs(best.start - now)) best = { start: f.start, programDateTime: f.programDateTime }
+    }
+    return best ? best.programDateTime + (now - best.start) * 1000 : null
   }
 
   suspendLoading(): void { this.hls?.stopLoad() }

@@ -1,0 +1,269 @@
+/* Browser-style tabs: the top row of the window holds the tabs, + and the
+   window buttons; the wordmark and search sit in the row below. Part of app.css. */
+
+/* Like Chrome: the tab row (frame) and the search row (toolbar) form one
+   container. The rows touch, so the panels below take the gap themselves. */
+.app.has-tabs {
+  padding-top: 0;
+  row-gap: 0;
+  grid-template-rows: 40px 48px minmax(0, 1fr);
+  grid-template-areas:
+    "tabs tabs tabs"
+    "titlebar titlebar titlebar"
+    "rail stage chat";
+}
+.app.has-tabs.rail-hidden {
+  grid-template-areas: "tabs tabs" "titlebar titlebar" "stage chat";
+}
+.app.has-tabs.chat-hidden {
+  grid-template-areas: "tabs tabs" "titlebar titlebar" "rail stage";
+}
+.app.has-tabs.rail-hidden.chat-hidden {
+  grid-template-areas: "tabs" "titlebar" "stage";
+}
+
+.app.has-tabs > .rail, .app.has-tabs > .stage, .app.has-tabs > .chat { margin-top: var(--panel-gap); }
+
+/* The container does not float: it runs to the window's top, left and right
+   edges (the negative margins cancel the window padding), and only a hairline
+   under the search row separates it from the floating panels. */
+.app.has-tabs > .titlebar, .app.has-tabs > .tab-row {
+  margin-inline: calc(-1 * var(--shell-inset));
+}
+.app.has-tabs > .titlebar {
+  /* The search is 80px narrower here than on its own (600px). */
+  grid-template-columns: minmax(112px, 1fr) minmax(0, 520px) minmax(112px, 1fr);
+  background: var(--card-2);
+  border: 0;
+  border-bottom: 1px solid var(--stroke-soft);
+  border-radius: 0;
+  padding-inline: var(--shell-inset);
+}
+
+.tab-page { height: 100%; }
+.tab-page[hidden] { display: none; }
+
+/* The empty part of the row drags the window, like a browser's tab strip. */
+.tab-row {
+  grid-area: tabs;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 6px 0 0;
+  background: var(--surface);
+  border-radius: 0;
+  -webkit-app-region: drag;
+}
+.tab-row .window-controls { border-left: 0; padding-left: 0; align-self: center; }
+
+.tab-strip {
+  display: flex;
+  align-items: flex-end;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 230px;
+  flex: 0 1 auto;
+  min-width: 56px;
+  /* Every tab is the active tab's shape - full height, square at the bottom -
+     so tabs meet edge to edge with no strip under them or notch between.
+     They also fill the row to the window's top edge, no strip above. */
+  height: 100%;
+  padding: 0 6px 0 12px;
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: default;
+  -webkit-app-region: no-drag;
+  transition: color 0.15s, background 0.15s;
+}
+/* A hairline between tabs, hidden beside the active or hovered one. */
+.tab + .tab {
+  background-image: linear-gradient(var(--stroke), var(--stroke));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 1px 16px;
+}
+.tab.is-active + .tab { background-image: none; }
+.tab:hover { color: var(--text-2); background: rgb(var(--wash-rgb) / 0.06); }
+.tab:hover + .tab { background-image: none; }
+
+/* The active tab is the toolbar's colour and runs down into it, with the
+   curved feet Chrome draws where it meets the toolbar. */
+.tab.is-active {
+  color: var(--text);
+  background: var(--card-2);
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  z-index: 1;
+}
+.tab.is-active::before, .tab.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+.tab.is-active::before { left: -10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--card-2) 10px); }
+.tab.is-active::after { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--card-2) 10px); }
+/* The first tab starts at the window's left edge: square on that side, no foot. */
+.tab:first-child { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.tab.is-active:first-child::before { display: none; }
+
+.tab-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-icon {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 99px;
+}
+.tab-icon img, .tab-initial {
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  display: block;
+}
+.tab-initial {
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--card-2);
+  color: var(--text-2);
+}
+.tab.is-active .tab-initial { background: rgb(var(--wash-rgb) / 0.12); }
+/* Live: a red dot in the corner, like the rail. Could not play: a red ring. */
+.tab-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.tab.is-active .tab-dot { box-shadow: 0 0 0 2px var(--card-2); }
+.tab.is-error .tab-dot { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--danger), 0 0 0 2px var(--bg); }
+.tab-spinner {
+  border: 2px solid rgb(var(--wash-rgb) / 0.15);
+  border-top-color: var(--accent);
+  animation: spin 0.7s linear infinite;
+}
+
+.tab-close {
+  width: 22px; height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.tab:hover .tab-close, .tab.is-active .tab-close, .tab-close:focus-visible { opacity: 1; }
+
+/* The speaker on a playing tab, always shown, like Chrome's: click to mute
+   just that tab. Muted reads in the danger colour so it is easy to spot. */
+.tab-audio {
+  width: 22px; height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  color: var(--muted);
+  transition: background 0.15s, color 0.15s;
+}
+.tab-audio:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.12); }
+.tab-audio.is-muted { color: var(--danger); }
+.tab-close:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.12); }
+
+.tab-new {
+  width: 30px; height: 30px;
+  align-self: center;
+  margin-left: 6px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+  -webkit-app-region: no-drag;
+  transition: color 0.15s, background 0.15s;
+}
+.tab-new:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.08); }
+
+/* The drag area after + pushes the window buttons to the right edge. */
+.tab-row::after { content: ""; flex: 1; order: 1; }
+.tab-row .window-controls { order: 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-spinner { animation: none; }
+}
+
+/* One frame around the player: the search row, both side columns and a strip
+   along the bottom are a single surface in the toolbar colour, and the player
+   sits in it like a rounded window. No panels of their own, no hairlines, and
+   a slimmer 8px margin so the player gets the room. */
+.app.has-tabs {
+  --panel-gap: 8px;
+  --frame-bottom: 8px;
+  padding-bottom: var(--frame-bottom);
+  background: var(--card-2);
+}
+.app.has-tabs > .titlebar { border-bottom: 0; }
+.app.has-tabs > .rail, .app.has-tabs > .chat {
+  margin-top: 0;
+  margin-bottom: calc(-1 * var(--frame-bottom));
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.app.has-tabs > .rail { margin-left: calc(-1 * var(--shell-inset)); }
+.app.has-tabs > .chat { margin-right: calc(-1 * var(--shell-inset)); }
+
+/* The search row's right end, Chrome-style: favourite, favourites list, chat,
+   then the options menu. */
+.toolbar-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.toolbar-btn, .toolbar-actions .chat-menu-trigger {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  color: var(--muted);
+  transition: color 0.15s, background 0.15s;
+}
+.toolbar-btn:hover:not(:disabled), .toolbar-actions .chat-menu-trigger:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.08); }
+.toolbar-btn.is-on { color: var(--text-2); }
+.toolbar-btn:disabled { opacity: 0.4; cursor: default; }
+/* A favourite fills its star, like a bookmarked page in Chrome. */
+.toolbar-btn.is-on svg path:only-child { fill: currentColor; }
+.toolbar-btn:first-child.is-on { color: var(--accent); }
+.toolbar-btn:focus-visible, .toolbar-actions .chat-menu-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

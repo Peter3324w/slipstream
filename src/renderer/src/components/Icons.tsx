@@ -81,6 +81,27 @@ export const Gauge = ({ size = 16 }: P): React.JSX.Element => (
   </svg>
 )
 
+export const ChatBubble = ({ size = 16 }: P): React.JSX.Element => (
+  <svg {...base(size)}>
+    <path d="M4.5 5.5h15v10h-8l-4 3.5v-3.5h-3z" />
+  </svg>
+)
+
+/** Theatre mode: a wide picture with the side column folded away. */
+export const Theatre = ({ size = 16 }: P): React.JSX.Element => (
+  <svg {...base(size)}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M16 5v14" />
+  </svg>
+)
+
+export const Viewers = ({ size = 16 }: P): React.JSX.Element => (
+  <svg {...base(size)}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 20a7 7 0 0 1 14 0" />
+  </svg>
+)
+
 export const Layers = ({ size = 16 }: P): React.JSX.Element => (
   <svg {...base(size)}>
     <path d="M12 3.5l8 4.5-8 4.5-8-4.5z" />

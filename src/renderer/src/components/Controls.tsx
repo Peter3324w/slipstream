@@ -2,12 +2,15 @@ import type { Storyboard } from '@shared/types'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { QualityLevel } from '@/player/hls'
 import type { RecordingState } from '@/player/pauseRecording'
-import { Layers, Pause, Play, Stop, Volume, VolumeOff } from './Icons'
+import { Layers, Pause, Play, Stop, Volume, VolumeOff, Theatre } from './Icons'
 import { DvrBar } from './DvrBar'
 import { FullscreenButton } from './FullscreenButton'
 
 interface Props {
   fullscreenTarget: RefObject<HTMLElement | null>
+  /** Desktop only: theatre mode hides the favourites column. */
+  theatre?: boolean
+  onTheatre?: () => void
   ready: boolean
   playing: boolean
   onPlayPause: () => void
@@ -119,10 +122,17 @@ export function Controls(props: Props): React.JSX.Element {
         />
       </div>
 
+      {props.onTheatre && (
+        <button className={`ctl ctl-theatre ${props.theatre ? 'is-on' : ''}`} onClick={props.onTheatre}
+          title={props.theatre ? 'Leave theatre mode  (T or Esc)' : 'Theatre mode  (T)'} aria-pressed={props.theatre} aria-label="Theatre mode">
+          <Theatre size={16} />
+        </button>
+      )}
+
       <FullscreenButton target={props.fullscreenTarget} />
 
       {props.recording && props.recording.kind !== 'idle' && (
-        <span role="status" title={props.recording.kind === 'unavailable' ? 'This live broadcast has no accessible VOD for a temporary buffer.' : 'Saved temporarily on this device and deleted when you stop or close Slipstream. Jump Live restores quality choices.'} style={{ fontSize: 11, maxWidth: 240 }}>
+        <span role="status" className={`controls-status${props.recording.error ? ' is-error' : ''}`} title={props.recording.error || (props.recording.kind === 'unavailable' ? 'This live broadcast has no accessible VOD for a temporary buffer.' : 'Saved temporarily on this device and deleted when you stop or close Slipstream. Jump Live restores quality choices.')}>
           {props.recording.error || (props.recording.kind === 'unavailable' ? 'Live only · No VOD' : props.recording.kind === 'preparing' ? 'Preparing temporary buffer…' : 'Temporary buffer')}
         </span>
       )}

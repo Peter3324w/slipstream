@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type {
   AuthStatus,
   EmoteProvider,
@@ -27,7 +27,10 @@ import { SignIn } from './components/SignIn'
 import { Placeholder } from './components/Placeholder'
 import { ChannelProfile } from './components/ChannelProfile'
 import { WindowControls } from './components/WindowControls'
-import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, vodAge, withTimeout, writeFlag } from './lib/appHelpers'
+import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, vodAge, withTimeout, writeFlag } from './lib/appHelpers'
+import { useSyncedState } from './lib/useSyncedState'
+import { ChatBubble, Rail } from './components/Icons'
+import { StreamInfo } from './components/StreamInfo'
 import { useFavourites } from './lib/useFavourites'
 import { useShortcuts } from './lib/useShortcuts'
 
@@ -44,6 +47,7 @@ const RAIL_KEY = 'slipstream.rail'
 /** Collapsed is not hidden: the panel stays on screen as a slim strip. */
 const RAIL_COLLAPSED_KEY = 'slipstream.railCollapsed'
 const CHAT_COLLAPSED_KEY = 'slipstream.chatCollapsed'
+const THEATRE_KEY = 'slipstream.theatre'
 /**
  * Sign-in is optional in a way the rest of this app is not: watching, reading
  * chat, emotes and favourites all work with no account. It is only needed to
@@ -59,12 +63,42 @@ const CHAT_SYNC_OFF_KEY = 'slipstream.chatSyncOff'
 /** Said once, in the log, so replay is never mistaken for a live room. */
 const VOD_CHAT_NOTE = 'Replaying chat as it was said. Pause or seek and it follows the video.'
 
+/** What a tab shows in the tab bar. */
+export interface TabInfo {
+  label: string
+  state: 'idle' | 'loading' | 'live' | 'vod' | 'error'
+  /** The channel's picture when it is a favourite (the rail already has it). */
+  avatar: string | null
+}
+
 interface AppProps {
   initialWatch?: string
   onHome?: () => void
+  /** Which tab this is, so main keeps each tab's stream apart. */
+  slot?: string
+  /** False while another tab is in front: shortcuts and title are left to it. */
+  active?: boolean
+  /** Muted from the tab bar's speaker button; a background tab otherwise keeps its sound. */
+  tabMuted?: boolean
+  /** The tab bar, drawn above the player and chat. */
+  tabBar?: ReactNode
+  onInfo?: (info: TabInfo) => void
+  /** Ctrl+click or middle-click on a favourite. */
+  onOpenInNewTab?: (login: string) => void
 }
 
-export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.Element {
+export default function App({
+  initialWatch, onHome, slot = 'main', active = true, tabMuted = false, tabBar, onInfo, onOpenInNewTab
+}: AppProps = {}): React.JSX.Element {
+  /** The tabbed desktop window, as opposed to the phone app's single player. */
+  const desktop = tabBar !== undefined
+  // Refs, so the callbacks below stay stable; the slot never changes for a tab.
+  const bridgeRef = useRef(tabBridge(slot))
+  const onInfoRef = useRef(onInfo)
+  useEffect(() => {
+    onInfoRef.current = onInfo
+  }, [onInfo])
+  const inputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLElement>(null)
@@ -108,9 +142,11 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
   const [chatState, setChatState] = useState<ChatState>('idle')
   const [showJump, setShowJump] = useState(false)
   const { favourites, rows, mutateFavourites, setSavedFavourites: updateProfileFavourites } = useFavourites()
-  const [railVisible, setRailVisible] = useState(() => localStorage.getItem(RAIL_KEY) !== '0')
-  const [railCollapsed, setRailCollapsed] = useState(() => readFlag(RAIL_COLLAPSED_KEY))
-  const [chatCollapsed, setChatCollapsed] = useState(() => readFlag(CHAT_COLLAPSED_KEY))
+  // Panel layout is the window's, not the tab's: the same in every tab.
+  const [theatre, setTheatre] = useSyncedState(THEATRE_KEY, () => readFlag(THEATRE_KEY))
+  const [railVisible, setRailVisible] = useSyncedState(RAIL_KEY, () => localStorage.getItem(RAIL_KEY) !== '0')
+  const [railCollapsed, setRailCollapsed] = useSyncedState(RAIL_COLLAPSED_KEY, () => readFlag(RAIL_COLLAPSED_KEY))
+  const [chatCollapsed, setChatCollapsed] = useSyncedState(CHAT_COLLAPSED_KEY, () => readFlag(CHAT_COLLAPSED_KEY))
   /** Chat held back to the frame on screen, so pausing or rewinding moves it too. */
   const [chatSync, setChatSync] = useState(() => !readFlag(CHAT_SYNC_OFF_KEY))
 
@@ -273,7 +309,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     let result: ResolveResult
     try {
       result = await withTimeout(
-        window.slipstream.resolve(raw),
+        bridgeRef.current.resolve(raw),
         RESOLVE_TIMEOUT_MS,
         'Twitch did not answer within 60 seconds.'
       )
@@ -387,14 +423,21 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
       writeFlag(RAIL_COLLAPSED_KEY, !v)
       return !v
     })
-  }, [])
+  }, [setRailCollapsed])
+
+  const toggleTheatre = useCallback((): void => {
+    setTheatre((v) => {
+      writeFlag(THEATRE_KEY, !v)
+      return !v
+    })
+  }, [setTheatre])
 
   const toggleChatCollapsed = useCallback((): void => {
     setChatCollapsed((v) => {
       writeFlag(CHAT_COLLAPSED_KEY, !v)
       return !v
     })
-  }, [])
+  }, [setChatCollapsed])
 
   const cancel = useCallback((): void => {
     // Clearing the ref makes any in-flight resolve discard itself on return.
@@ -422,7 +465,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     loginRef.current = null
     vodChatRef.current?.stop()
     // Hand back the VOD's CORS grant; nothing is playing that needs it.
-    if (bridgeReady()) void window.slipstream.release().catch(() => undefined)
+    if (bridgeReady()) void bridgeRef.current.release().catch(() => undefined)
     setChannel(null)
     setPhase({ kind: 'idle' })
     playerRef.current?.stop()
@@ -449,7 +492,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     let result: ResolveResult
     try {
       result = await withTimeout(
-        window.slipstream.resolve(target.kind === 'vod' ? `videos/${target.id}` : target.login),
+        bridgeRef.current.resolve(target.kind === 'vod' ? `videos/${target.id}` : target.login),
         RESOLVE_TIMEOUT_MS,
         'Twitch did not answer within 60 seconds.'
       )
@@ -531,7 +574,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
       }
     })
     playerRef.current = player
-    const api = window.slipstream.dvr
+    const api = bridgeReady() ? bridgeRef.current.dvr() : undefined
     if (api) recordingRef.current = new PauseRecording(api, {
       suspend: () => player.suspendLoading(),
       restore: (play) => {
@@ -576,6 +619,22 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     return () => { targetRef.current = null }
   }, [initialWatch, start])
 
+  // The picture's shape, for sizing its box on desktop (see 09-stream-info.css).
+  useEffect(() => {
+    const video = videoRef.current
+    const stage = stageRef.current
+    if (!video || !stage) return
+    const measure = (): void => {
+      if (video.videoWidth && video.videoHeight) stage.style.setProperty('--video-ar', String(video.videoWidth / video.videoHeight))
+    }
+    video.addEventListener('loadedmetadata', measure)
+    video.addEventListener('resize', measure)
+    return () => {
+      video.removeEventListener('loadedmetadata', measure)
+      video.removeEventListener('resize', measure)
+    }
+  }, [])
+
   // video element -> react state
   useEffect(() => {
     const video = videoRef.current
@@ -610,9 +669,11 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
   }, [])
 
   useEffect(() => {
-    if (recording.kind !== 'recording' || !window.slipstream.dvr) return
+    // Kind first: without a preload bridge dvr() would throw on mount.
+    if (recording.kind !== 'recording') return
+    const api = bridgeRef.current.dvr()
+    if (!api) return
     const coordinator = recordingRef.current
-    const api = window.slipstream.dvr
     let cancelled = false
     let polling = false
     const tick = async (): Promise<void> => {
@@ -634,9 +695,10 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     const video = videoRef.current
     if (!video) return
     video.volume = volume
-    video.muted = muted
+    // Every tab plays its sound unless it is muted from the tab bar.
+    video.muted = muted || tabMuted
     localStorage.setItem(VOLUME_KEY, String(volume))
-  }, [volume, muted])
+  }, [volume, muted, tabMuted])
 
   // The buffer's floor and the live edge both move on their own, and MSE fires
   // no event when they do, so the bar has to be driven by polling. timeupdate
@@ -709,8 +771,27 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
   }, [chatClosed])
 
   useEffect(() => {
+    if (!active) return
     document.title = phase.kind === 'playing' ? `${phase.stream.channel.author} - Slipstream` : 'Slipstream'
-  }, [phase])
+  }, [phase, active])
+
+  useEffect(() => {
+    const info: Omit<TabInfo, 'avatar'> & { login: string | null } =
+      phase.kind === 'playing'
+        ? { label: phase.stream.channel.author, state: phase.stream.kind === 'vod' ? 'vod' : 'live', login: phase.stream.channel.login }
+        : phase.kind === 'resolving'
+          ? { label: phase.channel, state: 'loading', login: channel }
+          : phase.kind === 'error'
+            ? { label: channel ?? 'Error', state: 'error', login: channel }
+            : { label: profileLogin ?? 'New tab', state: 'idle', login: profileLogin }
+    const avatar = info.login ? (rows.find((r) => r.login === info.login)?.avatar ?? null) : null
+    onInfoRef.current?.({ label: info.label, state: info.state, avatar })
+  }, [phase, channel, profileLogin, rows])
+
+  // A new, empty tab is for typing a channel: put the cursor in the search box.
+  useEffect(() => {
+    if (tabBar && active && phase.kind === 'idle' && !profileLogin) inputRef.current?.focus()
+  }, [tabBar, active, phase.kind, profileLogin])
 
   // ----------------------------------------------------------- shortcuts
 
@@ -744,7 +825,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     void coordinator.cancel().then(async () => {
       if (targetRef.current !== target || target?.kind !== 'channel') return
       try {
-        const result = await withTimeout(window.slipstream.resolve(target.login), RESOLVE_TIMEOUT_MS, 'Twitch did not answer within 60 seconds.')
+        const result = await withTimeout(bridgeRef.current.resolve(target.login), RESOLVE_TIMEOUT_MS, 'Twitch did not answer within 60 seconds.')
         if (targetRef.current !== target) return
         if (!result.ok) {
           setPhase({ kind: 'error', reason: result.reason, message: result.message })
@@ -760,20 +841,22 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
   }, [])
 
   useShortcuts({
-    blocked: stopRequested,
+    blocked: stopRequested || !active,
     togglePlay,
     seek,
     // A VOD has no live edge; L would jump to its last second.
     jumpLive: () => { if (!vodRef.current) jumpLive() },
     toggleMute: () => setMuted((v) => !v),
     toggleChat,
-    toggleRail: () => setRailVisible((v) => {
-      localStorage.setItem(RAIL_KEY, v ? '0' : '1')
-      return !v
-    }),
+    // In theatre, B brings the favourites back the way the toolbar button does.
+    toggleRail: () => {
+      if (inTheatre) { toggleTheatre(); if (!railVisible) toggleRailVisible() } else toggleRailVisible()
+    },
     requestStop,
     toggleHud: () => setHudVisible((v) => !v),
-    resetZoom
+    resetZoom,
+    toggleTheatre: desktop ? toggleTheatre : undefined,
+    leaveTheatre: desktop && theatre ? toggleTheatre : undefined
   })
 
   // --------------------------------------------------------------- view
@@ -791,10 +874,96 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     if (!chatVisible) toggleChat()
     if (chatVisible || chatCollapsed) toggleChatCollapsed()
   }
+  const toggleRailVisible = (): void => setRailVisible((visible) => {
+    localStorage.setItem(RAIL_KEY, visible ? '0' : '1')
+    return !visible
+  })
+  const isFavourite = channel !== null && favourites.includes(channel)
+  const toggleFavourite = (): void => {
+    if (channel) void mutateFavourites(isFavourite ? window.slipstream.favourites.remove : window.slipstream.favourites.add, channel)
+  }
+  /** Theatre mode folds the favourites column away (desktop only). */
+  const inTheatre = desktop && theatre
+  const railShown = railVisible && !inTheatre
+
+  const controls = (
+    <Controls
+      fullscreenTarget={stageRef}
+      theatre={theatre}
+      onTheatre={desktop ? toggleTheatre : undefined}
+      ready={phase.kind === 'playing'}
+      vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
+      storyboard={phase.kind === 'playing' ? phase.stream.video?.storyboard : null}
+      playing={recording.kind === 'preparing' ? !!recording.resumeRequested : playing}
+      onPlayPause={togglePlay}
+      onStop={requestStop}
+      canStop={phase.kind !== 'idle'}
+      onSeek={seek}
+      dvr={dvr}
+      onSeekTo={(time) => playerRef.current?.seekTo(time)}
+      onJumpLive={jumpLive}
+      recording={recording}
+      volume={volume}
+      muted={muted}
+      onVolume={(v) => {
+        setVolume(v)
+        if (v > 0) setMuted(false)
+      }}
+      onToggleMute={() => setMuted((v) => !v)}
+      levels={levels}
+      pinnedLabel={pinnedLabel}
+      activeLevel={activeLevel}
+      onPick={(label) => {
+        pinnedRef.current = label
+        setPinnedLabel(label)
+        if (label === null) {
+          localStorage.removeItem(QUALITY_KEY)
+          playerRef.current?.setLevel(-1)
+        } else {
+          localStorage.setItem(QUALITY_KEY, label)
+          const match = levels.find((l) => l.label === label)
+          if (match) playerRef.current?.setLevel(match.index)
+        }
+      }}
+    />
+  )
+  const chatShown = !(chatCollapsed || !chatVisible)
+
+  const menu = (
+    <ChatMenu
+      channel={channel}
+      favourite={channel !== null && favourites.includes(channel)}
+      onFavourite={() => {
+        if (channel) void mutateFavourites(
+          favourites.includes(channel) ? window.slipstream.favourites.remove : window.slipstream.favourites.add,
+          channel
+        )
+      }}
+      railVisible={railVisible}
+      onRail={toggleRailVisible}
+      showSignIn={showSignIn}
+      canSignIn={!!auth}
+      accountLabel={signedIn ? `Account: ${auth?.user?.display ?? 'Twitch'}` : 'Sign in to Twitch'}
+      onSignIn={() => setShowSignInSheet(true)}
+      hudVisible={hudVisible}
+      onHud={() => setHudVisible((visible) => !visible)}
+      collapsed={chatCollapsed || !chatVisible}
+      onCollapse={toggleChatPanel}
+      vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
+      synced={chatSync}
+      onSync={toggleChatSync}
+      emotesOn={twitchEmotes || emoteProviders.length > 0}
+      onEmotes={() => setAllEmotes(!(twitchEmotes || emoteProviders.length > 0))}
+      emoteBytes={emoteBytes}
+      bytes={chatBytes}
+      closed={chatClosed}
+      onConnection={chatClosed ? openChat : closeChat}
+    />
+  )
 
   return (
     <div
-      className={`app ${profileLogin ? 'is-browsing' : ''} ${railVisible ? '' : 'rail-hidden'} ${railCollapsed ? 'rail-collapsed' : ''} ${chatCollapsed || !chatVisible ? 'chat-collapsed' : ''}`}
+      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${railShown ? '' : 'rail-hidden'} ${inTheatre ? 'is-theatre' : ''} ${railCollapsed ? 'rail-collapsed' : ''} ${chatCollapsed || !chatVisible ? 'chat-collapsed' : ''}`}
     >
       <header className="titlebar">
         {onHome && <button className="mobile-back" aria-label="Back to home" onClick={() => { stop(); onHome() }}>
@@ -813,6 +982,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
           }}
         >
           <input
+            ref={inputRef}
             className="channel-input"
             placeholder="Search"
             aria-label="Search for a channel or Twitch video"
@@ -832,8 +1002,35 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
           </button>
         </form>
 
-        <WindowControls />
+        {tabBar ? (
+          // Chrome-style: the panel toggles, then the menu. Favouriting lives in
+          // the channel info under (or, in theatre, over) the picture.
+          <div className="toolbar-actions">
+            <button className={`toolbar-btn ${railShown ? 'is-on' : ''}`}
+              onClick={() => {
+                // In theatre mode the column is folded away; asking for it leaves theatre.
+                if (inTheatre) { toggleTheatre(); if (!railVisible) toggleRailVisible() } else toggleRailVisible()
+              }}
+              title={`${railShown ? 'Hide' : 'Show'} favourites  (B)`} aria-label="Show favourites" aria-pressed={railShown}>
+              <Rail size={18} />
+            </button>
+            <button className={`toolbar-btn ${chatShown ? 'is-on' : ''}`} onClick={toggleChatPanel}
+              title={`${chatShown ? 'Collapse' : 'Expand'} chat`} aria-label="Show chat" aria-pressed={chatShown}>
+              <ChatBubble size={18} />
+            </button>
+            {menu}
+          </div>
+        ) : <WindowControls />}
       </header>
+
+      {/* With tabs, the top row is the browser-style tab strip and the window
+          buttons; the wordmark and search sit in the row below it. */}
+      {tabBar && (
+        <div className="tab-row">
+          {tabBar}
+          <WindowControls />
+        </div>
+      )}
 
       <Favourites
         channels={rows}
@@ -841,15 +1038,16 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
         collapsed={railCollapsed}
         onToggleCollapsed={toggleRailCollapsed}
         onPick={(login) => void start(login)}
+        onPickNewTab={onOpenInNewTab}
         onRemove={(login) => void mutateFavourites(window.slipstream.favourites.remove, login)}
         onAdd={(login) => void mutateFavourites(window.slipstream.favourites.add, login)}
       />
 
-      <main className={`stage glass-frame${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}`} ref={stageRef}>
+      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}`} ref={stageRef}>
         {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
           favourites={favourites} onFavouritesChange={updateProfileFavourites}
           onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}
-        {stream && (
+        {stream && !desktop && (
           <header className="now-playing">
             {stream.kind === 'vod' ? (
               <span className="vod-dot" title={vodAge(stream.video?.recordedAt)}>
@@ -865,6 +1063,9 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
             </span>
           </header>
         )}
+        {/* On desktop the area centres a box the exact shape of the picture, so the
+            controls and the theatre card sit on the picture, not on black bars. */}
+        <div className="video-area">
         <div className="video-wrap" ref={wrapRef}>
           <video ref={videoRef} playsInline />
           {zoom.scale > 1 && (
@@ -890,45 +1091,18 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
             />
           )}
           {hudVisible && <MemoryHud />}
+          {desktop && controls}
         </div>
+        </div>
+        {/* Theatre: the card hangs from the player's top edge, not the picture's. */}
+        {desktop && stream && inTheatre && (
+          <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} />
+        )}
+        {desktop && stream && !inTheatre && (
+          <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} />
+        )}
 
-        <Controls
-          fullscreenTarget={stageRef}
-          ready={phase.kind === 'playing'}
-          vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
-          storyboard={phase.kind === 'playing' ? phase.stream.video?.storyboard : null}
-          playing={recording.kind === 'preparing' ? !!recording.resumeRequested : playing}
-          onPlayPause={togglePlay}
-          onStop={requestStop}
-          canStop={phase.kind !== 'idle'}
-          onSeek={seek}
-          dvr={dvr}
-          onSeekTo={(time) => playerRef.current?.seekTo(time)}
-          onJumpLive={jumpLive}
-          recording={recording}
-          volume={volume}
-          muted={muted}
-          onVolume={(v) => {
-            setVolume(v)
-            if (v > 0) setMuted(false)
-          }}
-          onToggleMute={() => setMuted((v) => !v)}
-          levels={levels}
-          pinnedLabel={pinnedLabel}
-          activeLevel={activeLevel}
-          onPick={(label) => {
-            pinnedRef.current = label
-            setPinnedLabel(label)
-            if (label === null) {
-              localStorage.removeItem(QUALITY_KEY)
-              playerRef.current?.setLevel(-1)
-            } else {
-              localStorage.setItem(QUALITY_KEY, label)
-              const match = levels.find((l) => l.label === label)
-              if (match) playerRef.current?.setLevel(match.index)
-            }
-          }}
-        />
+        {!desktop && controls}
         <StopConfirmation
           open={stopRequested}
           hasBuffer={recording.kind === 'preparing' || recording.kind === 'recording'}
@@ -938,40 +1112,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
       </main>
 
       <ChatPane
-        menu={
-          <ChatMenu
-            channel={channel}
-            favourite={channel !== null && favourites.includes(channel)}
-            onFavourite={() => {
-              if (channel) void mutateFavourites(
-                favourites.includes(channel) ? window.slipstream.favourites.remove : window.slipstream.favourites.add,
-                channel
-              )
-            }}
-            railVisible={railVisible}
-            onRail={() => setRailVisible((visible) => {
-              localStorage.setItem(RAIL_KEY, visible ? '0' : '1')
-              return !visible
-            })}
-            showSignIn={showSignIn}
-            canSignIn={!!auth}
-            accountLabel={signedIn ? `Account: ${auth?.user?.display ?? 'Twitch'}` : 'Sign in to Twitch'}
-            onSignIn={() => setShowSignInSheet(true)}
-            hudVisible={hudVisible}
-            onHud={() => setHudVisible((visible) => !visible)}
-            collapsed={chatCollapsed || !chatVisible}
-            onCollapse={toggleChatPanel}
-            vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
-            synced={chatSync}
-            onSync={toggleChatSync}
-            emotesOn={twitchEmotes || emoteProviders.length > 0}
-            onEmotes={() => setAllEmotes(!(twitchEmotes || emoteProviders.length > 0))}
-            emoteBytes={emoteBytes}
-            bytes={chatBytes}
-            closed={chatClosed}
-            onConnection={chatClosed ? openChat : closeChat}
-          />
-        }
+        menu={tabBar ? null : menu}
         logRef={logRef}
         state={chatState}
         channel={channel}
