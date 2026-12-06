@@ -1,10 +1,12 @@
 /* Browser-style tabs: the top row of the window holds the tabs, + and the
    window buttons; the wordmark and search sit in the row below. Part of app.css. */
 
+/* Like Chrome: the tab row (frame) and the search row (toolbar) form one
+   container. The rows touch, so the panels below take the gap themselves. */
 .app.has-tabs {
-  padding-top: 6px;
-  row-gap: 8px;
-  grid-template-rows: 36px 48px minmax(0, 1fr);
+  padding-top: 8px;
+  row-gap: 0;
+  grid-template-rows: 40px 48px minmax(0, 1fr);
   grid-template-areas:
     "tabs tabs tabs"
     "titlebar titlebar titlebar"
@@ -20,6 +22,15 @@
   grid-template-areas: "tabs" "titlebar" "stage";
 }
 
+.app.has-tabs > .rail, .app.has-tabs > .stage, .app.has-tabs > .chat { margin-top: var(--panel-gap); }
+
+.app.has-tabs > .titlebar {
+  background: var(--card-2);
+  border: 1px solid var(--stroke-soft);
+  border-top: 0;
+  border-radius: 0 0 var(--panel-radius) var(--panel-radius);
+}
+
 .tab-page { height: 100%; }
 .tab-page[hidden] { display: none; }
 
@@ -27,16 +38,21 @@
 .tab-row {
   grid-area: tabs;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
   min-width: 0;
+  padding: 0 8px 0 14px;
+  background: var(--surface);
+  border: 1px solid var(--stroke-soft);
+  border-bottom: 0;
+  border-radius: var(--panel-radius) var(--panel-radius) 0 0;
   -webkit-app-region: drag;
 }
-.tab-row .window-controls { border-left: 0; padding-left: 0; }
+.tab-row .window-controls { border-left: 0; padding-left: 0; align-self: center; }
 
 .tab-strip {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   flex: 0 1 auto;
   min-width: 0;
   height: 100%;
@@ -51,7 +67,8 @@
   width: 230px;
   flex: 0 1 auto;
   min-width: 56px;
-  height: 34px;
+  height: 32px;
+  margin-bottom: 4px;
   padding: 0 6px 0 12px;
   border-radius: var(--r-md);
   color: var(--muted);
@@ -60,25 +77,37 @@
   -webkit-app-region: no-drag;
   transition: color 0.15s, background 0.15s;
 }
-.tab:hover { color: var(--text-2); background: rgb(var(--wash-rgb) / 0.05); }
+/* A hairline between tabs, hidden beside the active or hovered one. */
+.tab + .tab {
+  background-image: linear-gradient(var(--stroke), var(--stroke));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 1px 16px;
+}
+.tab.is-active + .tab { background-image: none; }
+.tab:hover { color: var(--text-2); background: rgb(var(--wash-rgb) / 0.06); }
+.tab:hover + .tab { background-image: none; }
+
+/* The active tab is the toolbar's colour and runs down into it, with the
+   curved feet Chrome draws where it meets the toolbar. */
 .tab.is-active {
+  height: 36px;
+  margin-bottom: 0;
   color: var(--text);
   background: var(--card-2);
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  z-index: 1;
 }
-
-/* A hairline between tabs, hidden beside the active or hovered one. */
-.tab + .tab::before {
+.tab.is-active::before, .tab.is-active::after {
   content: "";
   position: absolute;
-  left: 0;
-  top: 9px;
-  bottom: 9px;
-  width: 1px;
-  background: var(--stroke);
-  transition: opacity 0.15s;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
 }
-.tab.is-active::before, .tab.is-active + .tab::before,
-.tab:hover::before, .tab:hover + .tab::before { opacity: 0; }
+.tab.is-active::before { left: -10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--card-2) 10px); }
+.tab.is-active::after { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--card-2) 10px); }
 
 .tab-label {
   flex: 1;
@@ -146,7 +175,8 @@
 
 .tab-new {
   width: 30px; height: 30px;
-  margin-left: 4px;
+  align-self: center;
+  margin-left: 6px;
   flex: none;
   display: grid;
   place-items: center;
