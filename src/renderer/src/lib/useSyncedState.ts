@@ -12,7 +12,9 @@ export function useSyncedState<T>(key: string, initial: () => T): [T, Dispatch<S
   const [value, setValue] = useState(initial)
   // An identity for this copy, so it ignores its own announcements.
   const [self] = useState(() => ({}))
-  const fromOther = useRef(false)
+  // The value last announced by any copy (or read at mount). A change is told to
+  // the others only if it differs, so an echo can never swallow a later change.
+  const synced = useRef<unknown>(undefined)
   const first = useRef(true)
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export function useSyncedState<T>(key: string, initial: () => T): [T, Dispatch<S
     listeners.set(key, set)
     const listener = (next: unknown, from: object): void => {
       if (from === self) return
-      fromOther.current = true
+      synced.current = next
       setValue(next as T)
     }
     set.add(listener)
@@ -28,8 +30,9 @@ export function useSyncedState<T>(key: string, initial: () => T): [T, Dispatch<S
   }, [key, self])
 
   useEffect(() => {
-    if (first.current) { first.current = false; return }
-    if (fromOther.current) { fromOther.current = false; return }
+    if (first.current) { first.current = false; synced.current = value; return }
+    if (Object.is(value, synced.current)) return
+    synced.current = value
     for (const listener of listeners.get(key) ?? []) listener(value, self)
   }, [key, value, self])
 

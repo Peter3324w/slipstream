@@ -150,7 +150,7 @@ async function fetchMaster(streams: Record<string, StreamlinkStream>): Promise<s
  * points at until the CDN directory is allowed, which is why this registers it.
  * See vod-access.ts for the measurement behind that.
  */
-export async function resolveVod(id: string, slot = 'main'): Promise<ResolveResult> {
+export async function resolveVod(id: string, slot = 'main', stillWanted: () => boolean = () => true): Promise<ResolveResult> {
   // The quick way first; twitch.ts has the timings that made it the first way.
   const [direct, { info, storyboard }] = await Promise.all([vodMaster(id), vodDetails(id)])
 
@@ -178,6 +178,9 @@ export async function resolveVod(id: string, slot = 'main'): Promise<ResolveResu
     meta = parsed.metadata ?? {}
   }
 
+  // The tab may have closed or moved on while this resolved; granting now would
+  // leave the CDN open for nothing (or replace the newer VOD's grant).
+  if (!stillWanted()) return { ok: false, reason: 'error', message: 'Playback changed while resolving the stream.' }
   allowVod(master, storyboard?.sheets, slot)
 
   // Said here, because the alternative is a player that sits on a black frame.

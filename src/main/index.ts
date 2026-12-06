@@ -258,11 +258,14 @@ function registerIpc(): void {
       }
       return result
     }
-    return resolveVod(target.id, slot)
+    return resolveVod(target.id, slot, () => version === resolveVersion.get(slot))
   })
 
   ipcMain.handle('stream:release', async (_e, slotValue: unknown): Promise<void> => {
     const slot = slotOf(slotValue)
+    // Bumped, not deleted: a resolve still in flight for this tab must see that
+    // it is stale. Slot names are random per tab, so the map grows by one small
+    // entry per tab opened - not worth a second bookkeeping path.
     resolveVersion.set(slot, (resolveVersion.get(slot) ?? 0) + 1)
     currentLive.delete(slot)
     clearVodAccess(slot)
@@ -278,8 +281,17 @@ function registerIpc(): void {
       typeof programDateTime !== 'number' || !Number.isFinite(programDateTime)) {
       throw new Error('A live stream must be playing before it can be recorded.')
     }
+    // Claimed only while a recording really runs: a channel with no archive
+    // ("Live only") must not lock pausing for every other tab.
     dvrOwner = slot
-    return archiveBuffer.start(live, rendition, programDateTime)
+    try {
+      const started = await archiveBuffer.start(live, rendition, programDateTime)
+      if (!started && dvrOwner === slot) dvrOwner = null
+      return started
+    } catch (error) {
+      if (dvrOwner === slot) dvrOwner = null
+      throw error
+    }
   })
   ipcMain.handle('dvr:status', (_event, slotValue: unknown): DvrStatus => {
     if (recorderInitializationError) return { active: false, bytes: 0, error: `Temporary recording is unavailable: ${recorderInitializationError}` }

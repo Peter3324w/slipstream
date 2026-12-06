@@ -24,15 +24,24 @@ interface Props {
   onFavourite: () => void
 }
 
+// Shared by every StreamInfo, so switching between the bar and the theatre
+// card (a remount) or opening the same channel in two tabs reuses the last
+// answer instead of asking Twitch again and flashing a blank picture.
+const cache = new Map<string, { summary: ChannelSummary; at: number }>()
+
 function useSummary(login: string): ChannelSummary | null {
-  const [summary, setSummary] = useState<ChannelSummary | null>(null)
+  const [summary, setSummary] = useState<ChannelSummary | null>(() => cache.get(login)?.summary ?? null)
   useEffect(() => {
     let active = true
-    setSummary(null)
+    setSummary(cache.get(login)?.summary ?? null)
     const load = (): void => {
+      const hit = cache.get(login)
+      if (hit && Date.now() - hit.at < POLL_MS - 1000) { setSummary(hit.summary); return }
       if (typeof window.slipstream?.favourites?.summaries !== 'function') return
       void window.slipstream.favourites.summaries([login]).then((rows) => {
-        if (active && rows[0]?.exists) setSummary(rows[0])
+        if (!rows[0]?.exists) return
+        cache.set(login, { summary: rows[0], at: Date.now() })
+        if (active) setSummary(rows[0])
       }).catch(() => undefined)
     }
     load()

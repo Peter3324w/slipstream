@@ -669,8 +669,10 @@ export default function App({
   }, [])
 
   useEffect(() => {
+    // Kind first: without a preload bridge dvr() would throw on mount.
+    if (recording.kind !== 'recording') return
     const api = bridgeRef.current.dvr()
-    if (recording.kind !== 'recording' || !api) return
+    if (!api) return
     const coordinator = recordingRef.current
     let cancelled = false
     let polling = false
@@ -846,10 +848,10 @@ export default function App({
     jumpLive: () => { if (!vodRef.current) jumpLive() },
     toggleMute: () => setMuted((v) => !v),
     toggleChat,
-    toggleRail: () => setRailVisible((v) => {
-      localStorage.setItem(RAIL_KEY, v ? '0' : '1')
-      return !v
-    }),
+    // In theatre, B brings the favourites back the way the toolbar button does.
+    toggleRail: () => {
+      if (inTheatre) { toggleTheatre(); if (!railVisible) toggleRailVisible() } else toggleRailVisible()
+    },
     requestStop,
     toggleHud: () => setHudVisible((v) => !v),
     resetZoom,

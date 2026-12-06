@@ -42,7 +42,7 @@ function TabIcon({ info }: { info: TabInfo }): React.JSX.Element | null {
       ) : (
         <span className="tab-initial">{info.label.charAt(0).toUpperCase()}</span>
       )}
-      {info.state !== 'vod' && <span className="tab-dot" />}
+      {info.state === 'live' && <span className="tab-dot" />}
     </span>
   )
 }
