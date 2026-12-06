@@ -7,6 +7,8 @@ interface Props {
   channels: ChannelSummary[]
   current: string | null
   onPick: (login: string) => void
+  /** Ctrl+click or middle-click: open in a new tab, like a browser link. */
+  onPickNewTab?: (login: string) => void
   onRemove: (login: string) => void
   onAdd: (login: string) => void
   /** Collapsed keeps the list on screen as avatars and status dots only. */
@@ -83,7 +85,16 @@ export function Favourites(props: Props): React.JSX.Element {
           <div
             key={c.login}
             className={`rail-item is-${status(c)} ${c.login === props.current ? 'is-current' : ''}`}
-            onClick={() => props.onPick(c.login)}
+            onClick={(e) => {
+              if ((e.ctrlKey || e.metaKey) && props.onPickNewTab) props.onPickNewTab(c.login)
+              else props.onPick(c.login)
+            }}
+            onAuxClick={(e) => {
+              if (e.button === 1 && props.onPickNewTab) {
+                e.preventDefault()
+                props.onPickNewTab(c.login)
+              }
+            }}
             role="button"
             title={tooltip(c, props.collapsed)}
           >

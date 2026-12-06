@@ -1,4 +1,5 @@
 /* Small helpers for App.tsx that hold no React state. */
+import type { DvrApi, ResolveResult } from '@shared/types'
 
 export function readFlag(key: string): boolean {
   try {
@@ -58,4 +59,33 @@ export function vodAge(recordedAt: number | null | undefined): string {
  */
 export function bridgeReady(): boolean {
   return typeof window.slipstream?.resolve === 'function'
+}
+
+/**
+ * Stream calls scoped to one tab, so main can tell tabs apart (see the "slot"
+ * notes in main/index.ts). Reads window.slipstream at call time, so a missing
+ * bridge fails where it is used, as before.
+ */
+export interface TabBridge {
+  resolve: (input: string) => Promise<ResolveResult>
+  release: () => Promise<void>
+  /** Undefined where there is no temporary recording (the mobile app). */
+  dvr: () => DvrApi | undefined
+}
+
+export function tabBridge(slot: string): TabBridge {
+  return {
+    resolve: (input) => window.slipstream.resolve(input, slot),
+    release: () => window.slipstream.release(slot),
+    dvr: () => {
+      const api = window.slipstream.dvr
+      if (!api) return undefined
+      return {
+        start: (rendition, programDateTime) => api.start(rendition, programDateTime, slot),
+        status: () => api.status(slot),
+        position: (mediaSeconds) => api.position(mediaSeconds, slot),
+        stop: () => api.stop(slot)
+      }
+    }
+  }
 }

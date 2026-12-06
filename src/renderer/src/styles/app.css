@@ -8,3 +8,4 @@
 @import './app/05-chat-extras.css'; /* chat closed vs hidden, third-party emotes, the sign-in dialog, chat input */
 @import './app/06-favourites.css'; /* the favourites rail and channel cards */
 @import './app/07-pickers.css'; /* the theme picker and the accent picker */
+@import './app/08-tabs.css'; /* the tab bar */

@@ -91,11 +91,12 @@ export interface DvrStatus {
   error: string | null
 }
 
+/** `slot` is the tab asking; the recording belongs to one tab at a time. */
 export interface DvrApi {
-  start: (rendition: string, programDateTime: number) => Promise<DvrStartResult | null>
-  status: () => Promise<DvrStatus>
-  position: (mediaSeconds: number) => Promise<void>
-  stop: () => Promise<void>
+  start: (rendition: string, programDateTime: number, slot?: string) => Promise<DvrStartResult | null>
+  status: (slot?: string) => Promise<DvrStatus>
+  position: (mediaSeconds: number, slot?: string) => Promise<void>
+  stop: (slot?: string) => Promise<void>
 }
 
 export interface AppInfo {

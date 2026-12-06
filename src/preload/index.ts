@@ -17,15 +17,18 @@ import type {
  * Named operations only; no arbitrary IPC channels or window methods exposed.
  */
 const api = {
-  /** A channel name, a twitch.tv link, or a twitch.tv/videos/<id> VOD link. */
-  resolve: (input: string): Promise<ResolveResult> => ipcRenderer.invoke('stream:resolve', input),
-  /** Playback stopped: drop the CORS grant a VOD needed (see main/vod-access.ts). */
-  release: (): Promise<void> => ipcRenderer.invoke('stream:release'),
+  /**
+   * A channel name, a twitch.tv link, or a twitch.tv/videos/<id> VOD link.
+   * `slot` names the tab, so tabs don't cancel each other's streams.
+   */
+  resolve: (input: string, slot?: string): Promise<ResolveResult> => ipcRenderer.invoke('stream:resolve', input, slot),
+  /** A tab's playback stopped: drop the CORS grant its VOD needed (see main/vod-access.ts). */
+  release: (slot?: string): Promise<void> => ipcRenderer.invoke('stream:release', slot),
   dvr: {
-    start: (rendition, programDateTime) => ipcRenderer.invoke('dvr:start', rendition, programDateTime),
-    status: () => ipcRenderer.invoke('dvr:status'),
-    position: (mediaSeconds) => ipcRenderer.invoke('dvr:position', mediaSeconds),
-    stop: () => ipcRenderer.invoke('dvr:stop')
+    start: (rendition, programDateTime, slot) => ipcRenderer.invoke('dvr:start', rendition, programDateTime, slot),
+    status: (slot) => ipcRenderer.invoke('dvr:status', slot),
+    position: (mediaSeconds, slot) => ipcRenderer.invoke('dvr:position', mediaSeconds, slot),
+    stop: (slot) => ipcRenderer.invoke('dvr:stop', slot)
   } satisfies DvrApi,
   /** One window of a VOD's recorded chat. Paged by offset; dedupe by id. */
   vodComments: (id: string, offset: number): Promise<VodChatPage> =>

@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import App from './App'
+import { Tabs } from './Tabs'
 import { restoreAppearance } from './lib/themes'
 import './styles/tokens.css'
 import './styles/app.css'
@@ -10,4 +10,4 @@ restoreAppearance()
 
 // No StrictMode: its deliberate double-invocation of effects would spawn two
 // streamlink processes and two chat sockets per channel change.
-createRoot(document.getElementById('root') as HTMLElement).render(<App />)
+createRoot(document.getElementById('root') as HTMLElement).render(<Tabs />)

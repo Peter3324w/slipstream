@@ -41,8 +41,26 @@ const isDev = !app.isPackaged
 let recorder: TemporaryDvr | null = null
 let archiveBuffer: LiveArchiveBuffer | null = null
 let recorderInitializationError: string | null = null
-let currentLive: { login: string; streamId: string } | null = null
-let resolveVersion = 0
+/**
+ * Per tab ("slot"): the live channel it plays and a counter that makes an older
+ * resolve discard itself. The temporary recording is one file on disk, so it
+ * belongs to one tab at a time: the one that started it.
+ */
+const currentLive = new Map<string, { login: string; streamId: string }>()
+const resolveVersion = new Map<string, number>()
+let dvrOwner: string | null = null
+
+/** A tab id from the renderer; anything odd falls back to the single-view slot. */
+function slotOf(value: unknown): string {
+  return typeof value === 'string' && /^[\w-]{1,64}$/.test(value) ? value : 'main'
+}
+
+/** Stops the recording if this tab owns it; another tab's recording is left alone. */
+async function stopDvrFor(slot: string): Promise<void> {
+  if (dvrOwner !== slot) return
+  dvrOwner = null
+  await archiveBuffer?.stop()
+}
 
 /**
  * Windows groups taskbar buttons and attributes notifications by this id. Without
@@ -208,7 +226,8 @@ function registerAuthIpc(): void {
 }
 
 function registerIpc(): void {
-  ipcMain.handle('stream:resolve', async (_e, input: unknown): Promise<ResolveResult> => {
+  ipcMain.handle('stream:resolve', async (_e, input: unknown, slotValue: unknown): Promise<ResolveResult> => {
+    const slot = slotOf(slotValue)
     if (typeof input !== 'string')
       return { ok: false, reason: 'invalid_channel', message: 'Expected a channel name.' }
 
@@ -222,47 +241,56 @@ function registerIpc(): void {
 
     // A live channel needs no CDN grant, and leaving the last VOD's one in place
     // would outlive what asked for it.
-    const version = ++resolveVersion
-    if (target.kind !== 'channel' || currentLive?.login !== target.login) {
-      currentLive = null
-      await archiveBuffer?.stop()
+    const version = (resolveVersion.get(slot) ?? 0) + 1
+    resolveVersion.set(slot, version)
+    if (target.kind !== 'channel' || currentLive.get(slot)?.login !== target.login) {
+      currentLive.delete(slot)
+      await stopDvrFor(slot)
     }
-    if (version !== resolveVersion) {
+    if (version !== resolveVersion.get(slot)) {
       return { ok: false, reason: 'error', message: 'Playback changed while resolving the stream.' }
     }
     if (target.kind === 'channel') {
-      clearVodAccess()
+      clearVodAccess(slot)
       const result = await resolveChannel(target.login)
-      if (version === resolveVersion && result.ok) {
-        currentLive = { login: target.login, streamId: result.stream.channel.id }
+      if (version === resolveVersion.get(slot) && result.ok) {
+        currentLive.set(slot, { login: target.login, streamId: result.stream.channel.id })
       }
       return result
     }
-    return resolveVod(target.id)
+    return resolveVod(target.id, slot)
   })
 
-  ipcMain.handle('stream:release', async (): Promise<void> => {
-    ++resolveVersion
-    currentLive = null
-    clearVodAccess()
-    await archiveBuffer?.stop()
+  ipcMain.handle('stream:release', async (_e, slotValue: unknown): Promise<void> => {
+    const slot = slotOf(slotValue)
+    resolveVersion.set(slot, (resolveVersion.get(slot) ?? 0) + 1)
+    currentLive.delete(slot)
+    clearVodAccess(slot)
+    await stopDvrFor(slot)
   })
 
-  ipcMain.handle('dvr:start', async (_event, rendition: unknown, programDateTime: unknown): Promise<DvrStartResult | null> => {
+  ipcMain.handle('dvr:start', async (_event, rendition: unknown, programDateTime: unknown, slotValue: unknown): Promise<DvrStartResult | null> => {
+    const slot = slotOf(slotValue)
     if (recorderInitializationError) throw new Error(`Temporary recording is unavailable: ${recorderInitializationError}`)
-    if (!archiveBuffer || !currentLive || typeof rendition !== 'string' || rendition.length > 256 ||
+    if (dvrOwner && dvrOwner !== slot) throw new Error('Pause recording is in use in another tab.')
+    const live = currentLive.get(slot)
+    if (!archiveBuffer || !live || typeof rendition !== 'string' || rendition.length > 256 ||
       typeof programDateTime !== 'number' || !Number.isFinite(programDateTime)) {
       throw new Error('A live stream must be playing before it can be recorded.')
     }
-    return archiveBuffer.start(currentLive, rendition, programDateTime)
+    dvrOwner = slot
+    return archiveBuffer.start(live, rendition, programDateTime)
   })
-  ipcMain.handle('dvr:status', (): DvrStatus => recorderInitializationError
-    ? { active: false, bytes: 0, error: `Temporary recording is unavailable: ${recorderInitializationError}` }
-    : recorder?.status() ?? { active: false, bytes: 0, error: null })
-  ipcMain.handle('dvr:position', (_event, seconds: unknown): void => {
+  ipcMain.handle('dvr:status', (_event, slotValue: unknown): DvrStatus => {
+    if (recorderInitializationError) return { active: false, bytes: 0, error: `Temporary recording is unavailable: ${recorderInitializationError}` }
+    if (dvrOwner !== slotOf(slotValue)) return { active: false, bytes: 0, error: null }
+    return recorder?.status() ?? { active: false, bytes: 0, error: null }
+  })
+  ipcMain.handle('dvr:position', (_event, seconds: unknown, slotValue: unknown): void => {
+    if (dvrOwner !== slotOf(slotValue)) return
     if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) recorder?.updatePosition(seconds)
   })
-  ipcMain.handle('dvr:stop', (): Promise<void> | undefined => archiveBuffer?.stop())
+  ipcMain.handle('dvr:stop', (_event, slotValue: unknown): Promise<void> => stopDvrFor(slotOf(slotValue)))
 
   ipcMain.handle(
     'emotes:fetch',

@@ -150,7 +150,7 @@ async function fetchMaster(streams: Record<string, StreamlinkStream>): Promise<s
  * points at until the CDN directory is allowed, which is why this registers it.
  * See vod-access.ts for the measurement behind that.
  */
-export async function resolveVod(id: string): Promise<ResolveResult> {
+export async function resolveVod(id: string, slot = 'main'): Promise<ResolveResult> {
   // The quick way first; twitch.ts has the timings that made it the first way.
   const [direct, { info, storyboard }] = await Promise.all([vodMaster(id), vodDetails(id)])
 
@@ -178,12 +178,12 @@ export async function resolveVod(id: string): Promise<ResolveResult> {
     meta = parsed.metadata ?? {}
   }
 
-  allowVod(master, storyboard?.sheets)
+  allowVod(master, storyboard?.sheets, slot)
 
   // Said here, because the alternative is a player that sits on a black frame.
-  const stray = vodOutsideCdn()
+  const stray = vodOutsideCdn(slot)
   if (stray) {
-    clearVodAccess()
+    clearVodAccess(slot)
     return {
       ok: false,
       reason: 'error',
