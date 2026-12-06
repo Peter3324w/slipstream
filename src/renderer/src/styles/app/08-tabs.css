@@ -75,8 +75,9 @@
   flex: 0 1 auto;
   min-width: 56px;
   /* Every tab is the active tab's shape - full height, square at the bottom -
-     so tabs meet edge to edge with no strip under them or notch between. */
-  height: 36px;
+     so tabs meet edge to edge with no strip under them or notch between.
+     They also fill the row to the window's top edge, no strip above. */
+  height: 100%;
   padding: 0 6px 0 12px;
   border-radius: var(--r-md) var(--r-md) 0 0;
   color: var(--muted);
