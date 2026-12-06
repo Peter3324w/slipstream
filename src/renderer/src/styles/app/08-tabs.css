@@ -201,3 +201,22 @@
 @media (prefers-reduced-motion: reduce) {
   .tab-spinner { animation: none; }
 }
+
+/* The side columns don't float either: the rail runs to the window's left edge
+   and the chat to its right edge, both from the search row down to the
+   bottom. Only the player floats between them. */
+.app.has-tabs > .rail, .app.has-tabs > .chat {
+  margin-top: 0;
+  margin-bottom: calc(-1 * var(--shell-inset));
+  border-radius: 0;
+  border-top: 0;
+  border-bottom: 0;
+}
+.app.has-tabs > .rail {
+  margin-left: calc(-1 * var(--shell-inset));
+  border-left: 0;
+}
+.app.has-tabs > .chat {
+  margin-right: calc(-1 * var(--shell-inset));
+  border-right: 0;
+}
