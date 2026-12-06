@@ -845,7 +845,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
         onAdd={(login) => void mutateFavourites(window.slipstream.favourites.add, login)}
       />
 
-      <main className={`stage glass-frame${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}`} ref={stageRef}>
+      <main className={`stage glass-frame${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}`} ref={stageRef}>
         {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
           favourites={favourites} onFavouritesChange={updateProfileFavourites}
           onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}

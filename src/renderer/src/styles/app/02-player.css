@@ -133,16 +133,21 @@
 
 /* ------------------------------------------------------------- controls */
 
+/* The bar is part of the player: same black as the video, no band or divider. */
 .controls {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  background: var(--surface);
-  border-top: 1px solid var(--stroke-soft);
+  background: transparent;
   border-radius: 0 0 calc(var(--panel-radius) - 1px) calc(var(--panel-radius) - 1px);
   flex-shrink: 0;
 }
+
+/* Nothing to control until a stream or VOD is on screen (loading has its own
+   Cancel), so the bar goes and the picture area takes its height. */
+.stage.no-video .controls { display: none; }
+.stage.no-video .video-wrap { border-radius: calc(var(--panel-radius) - 1px); }
 .controls .spacer { flex: 1; }
 
 .ctl {
