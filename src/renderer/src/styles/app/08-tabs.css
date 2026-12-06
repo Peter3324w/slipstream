@@ -202,21 +202,24 @@
   .tab-spinner { animation: none; }
 }
 
-/* The side columns don't float either: the rail runs to the window's left edge
-   and the chat to its right edge, both from the search row down to the
-   bottom. Only the player floats between them. */
+/* One frame around the player: the search row, both side columns and a strip
+   along the bottom are a single surface in the toolbar colour, and the player
+   sits in it like a rounded window. No panels of their own, no hairlines, and
+   a slimmer 8px margin so the player gets the room. */
+.app.has-tabs {
+  --panel-gap: 8px;
+  --frame-bottom: 8px;
+  padding-bottom: var(--frame-bottom);
+  background: var(--card-2);
+}
+.app.has-tabs > .titlebar { border-bottom: 0; }
 .app.has-tabs > .rail, .app.has-tabs > .chat {
   margin-top: 0;
-  margin-bottom: calc(-1 * var(--shell-inset));
+  margin-bottom: calc(-1 * var(--frame-bottom));
+  background: transparent;
+  border: 0;
   border-radius: 0;
-  border-top: 0;
-  border-bottom: 0;
+  box-shadow: none;
 }
-.app.has-tabs > .rail {
-  margin-left: calc(-1 * var(--shell-inset));
-  border-left: 0;
-}
-.app.has-tabs > .chat {
-  margin-right: calc(-1 * var(--shell-inset));
-  border-right: 0;
-}
+.app.has-tabs > .rail { margin-left: calc(-1 * var(--shell-inset)); }
+.app.has-tabs > .chat { margin-right: calc(-1 * var(--shell-inset)); }
