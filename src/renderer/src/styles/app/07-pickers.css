@@ -1,0 +1,307 @@
+/* The theme picker and the accent picker. Part of app.css, which imports the parts in order. */
+
+/* ---------------------------------------------------------- theme picker */
+
+.theme-wrap { position: relative; display: flex; }
+
+/* The popover hangs out of a 40px titlebar, so it needs its own stacking
+   context above the stage. Opaque rather than glass: glass over a moving video
+   frame is unreadable, and this is the one surface that floats over one. */
+.theme-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 164px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--card);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  box-shadow: var(--glass-glow), 0 18px 44px rgba(0, 0, 0, 0.6);
+  -webkit-app-region: no-drag;
+}
+
+.theme-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: left;
+  transition: background 0.12s, color 0.12s;
+}
+.theme-opt:hover { background: rgb(var(--wash-rgb) / 0.07); color: var(--text); }
+.theme-opt.on { color: var(--text); }
+.theme-label { flex: 1; }
+
+/* The swatch is the theme's accent and nothing else — the ramp it moves is two
+   near-blacks, which at this size is a dark smudge either way. */
+.theme-chip {
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px rgb(var(--wash-rgb) / 0.22);
+  flex: none;
+}
+
+/* ---------------------------------------------------------- accent picker */
+
+.theme-sep { height: 1px; margin: 5px 2px; background: var(--stroke); }
+
+.accent { display: flex; flex-direction: column; gap: 7px; padding: 2px 6px 4px; }
+.accent-head { font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--muted); }
+.accent-sub { font-size: 11px; color: var(--muted); margin-right: 2px; }
+
+.accent-row { display: flex; align-items: center; gap: 6px; }
+
+.accent-auto {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 22px; padding: 0 9px; border-radius: 99px;
+  border: 1px solid var(--stroke); background: var(--glass);
+  box-shadow: var(--glass-glow);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--muted);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.accent-auto:hover { color: var(--text-2); border-color: rgb(var(--wash-rgb) / 0.2); }
+.accent-auto.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.accent-auto svg { display: block; flex: none; }
+
+/* The swatch draws the DERIVED colour, not the raw pick: choosing a near-black
+   and being shown a near-black while the app lights up in a lifted version of it
+   is a small lie, and this row is where it would be noticed. */
+.accent-dot {
+  width: 18px; height: 18px; border-radius: 99px; flex: none;
+  box-shadow: inset 0 0 0 1px rgb(var(--wash-rgb) / 0.22);
+  transition: transform 0.12s var(--ease), box-shadow 0.12s;
+}
+.accent-dot:hover { transform: scale(1.12); }
+.accent-dot.on { box-shadow: inset 0 0 0 1px rgb(var(--wash-rgb) / 0.22), 0 0 0 2px var(--card), 0 0 0 3.5px var(--text); }
+
+.accent-custom {
+  display: flex; align-items: center; gap: 8px;
+  height: 28px; padding: 0 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--stroke); background: var(--glass);
+  box-shadow: var(--glass-glow);
+  font-size: 12px; color: var(--text-2);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.accent-custom:hover { background: var(--glass-strong); border-color: rgb(var(--wash-rgb) / 0.2); color: var(--text); }
+.accent-wheel {
+  width: 15px; height: 15px; border-radius: 99px; flex: none;
+  background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  box-shadow: inset 0 0 0 1px rgb(var(--wash-rgb) / 0.25);
+}
+
+.accent-panel { display: flex; flex-direction: column; gap: 8px; width: 232px; }
+
+.accent-sv {
+  position: relative; height: 112px; border-radius: var(--r-sm);
+  box-shadow: inset 0 0 0 1px rgb(var(--wash-rgb) / 0.14);
+  cursor: crosshair; touch-action: none;
+}
+.accent-hue {
+  position: relative; height: 12px; border-radius: 99px;
+  background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%);
+  box-shadow: inset 0 0 0 1px rgb(var(--wash-rgb) / 0.14);
+  cursor: ew-resize; touch-action: none;
+}
+.accent-knob {
+  position: absolute; width: 11px; height: 11px; border-radius: 99px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.accent-fields { display: flex; align-items: flex-end; gap: 5px; }
+.accent-preview {
+  width: 26px; height: 26px; border-radius: var(--r-sm); flex: none;
+  box-shadow: inset 0 0 0 1px rgb(var(--wash-rgb) / 0.22);
+}
+.accent-field {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted);
+}
+.accent-field-hex { flex: 1; }
+.accent-field input {
+  width: 100%; height: 24px; padding: 0 6px; min-width: 0;
+  border-radius: var(--r-sm); border: 1px solid var(--stroke);
+  background: var(--bg); color: var(--text);
+  font-size: 11px; font-weight: 400; letter-spacing: 0;
+}
+.accent-field input:focus { outline: none; border-color: var(--accent); }
+/* The spinners cost 16px each on a field sized for three digits. */
+.accent-field input::-webkit-outer-spin-button,
+.accent-field input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+
+.accent-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+/* Let the player controls respond to the video column, not the whole window:
+   both expanded sidebars leave less room than their collapsed versions. */
+@container (max-width: 720px) {
+  .controls { flex-wrap: wrap; gap: 6px; padding: 10px; }
+  .controls > .dvr { order: -1; flex-basis: 100%; }
+  .controls .volume { margin-left: auto; }
+}
+
+@media (max-width: 1100px) {
+  .titlebar { gap: 8px; padding-inline: 12px; }
+  .rail { width: 180px; }
+  .chat { width: 300px; }
+}
+
+@media (max-width: 900px) {
+  .app { --shell-inset: 12px; --panel-gap: 8px; --panel-radius: 20px; }
+  .wordmark { font-size: 12px; gap: 6px; padding-left: 0; }
+  .titlebar-actions { gap: 0; }
+  .titlebar-actions .ctl { padding-inline: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail, .chat { transition: none; }
+}
+
+/* Soft glass finish, painted entirely with static CSS. No backdrop filters,
+   SVG displacement, extra layers, or pointer-driven animation. */
+
+.glass-panel {
+  background:
+    linear-gradient(145deg,
+      rgb(var(--wash-rgb) / 0.045),
+      rgb(var(--wash-rgb) / 0.012) 42%,
+      transparent 75%),
+    color-mix(in srgb, var(--surface) 90%, transparent);
+  border-color: rgb(var(--wash-rgb) / 0.085);
+  box-shadow:
+    inset 0 1px 0 rgb(var(--wash-rgb) / 0.065),
+    inset 0 -1px 0 rgb(0 0 0 / 0.12);
+}
+
+.glass-frame {
+  border-color: rgb(var(--wash-rgb) / 0.085);
+  box-shadow: inset 0 1px 0 rgb(var(--wash-rgb) / 0.05);
+}
+.controls.glass-panel { border-radius: 0 0 calc(var(--panel-radius) - 1px) calc(var(--panel-radius) - 1px); }
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel { background: var(--surface); }
+}
+
+/* Native popover top layer keeps the options outside the rounded chat panel's
+   clipping, including when the panel is folded to its narrow strip. */
+.chat-menu-anchor { flex: none; }
+.chat-menu-trigger { width: 30px; height: 30px; }
+.chat-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(280px, calc(100vw - 24px));
+  padding: 6px;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.3);
+  font: inherit;
+  -webkit-app-region: no-drag;
+}
+.chat-options-heading { padding: 8px 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.chat-option {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-2);
+  border-radius: var(--r-sm);
+}
+.chat-option:hover:not(:disabled), .chat-appearance > summary:hover { background: var(--card-2); }
+.chat-option:focus-visible, .chat-appearance > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chat-option:disabled { opacity: 0.45; cursor: default; }
+.chat-option-state { color: var(--muted); font-size: 11px; flex: none; }
+.chat-option-icon { display: inline-flex; align-items: center; justify-content: center; width: 16px; color: var(--muted); }
+.chat-option[aria-checked='true'] .chat-option-icon { color: var(--accent); }
+.chat-option[aria-checked='true'] .chat-option-state { color: var(--accent); }
+.chat-options-data { padding: 6px 10px; font-size: 11px; color: var(--muted); }
+.chat-options-separator { height: 1px; margin: 6px; background: var(--stroke-soft); }
+.chat-appearance > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  padding: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+.chat-appearance > summary::-webkit-details-marker { display: none; }
+.chat-appearance-arrow { display: flex; margin-left: auto; color: var(--muted); }
+.chat-appearance[open] .chat-appearance-arrow { transform: rotate(90deg); }
+.chat-appearance .theme-wrap { display: block; }
+.theme-inline { display: flex; flex-direction: column; gap: 2px; padding: 4px; }
+.theme-inline .theme-opt { width: 100%; }
+
+/* Fullscreen keeps playback controls with the video, outside the app shell. */
+.stage:fullscreen {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+.stage:fullscreen .video-wrap,
+.stage:fullscreen .controls { border-radius: 0; }
+.stage:fullscreen .controls {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  transition: opacity 0.22s var(--ease);
+}
+.stage:fullscreen.controls-hidden .controls {
+  opacity: 0;
+  pointer-events: none;
+}
+.stage:fullscreen.controls-hidden,
+.stage:fullscreen.controls-hidden * { cursor: none !important; }
+
+/* Stop is deliberate; the safe action gets initial focus and generous touch targets. */
+.stop-confirmation {
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-app-region: no-drag;
+}
+.stop-confirmation::backdrop { background: rgb(0 0 0 / 0.65); }
+.stop-confirmation h2 { margin: 0 0 10px; font-size: 18px; line-height: 1.35; font-weight: 650; }
+.stop-confirmation h2:last-of-type { margin-bottom: 24px; }
+.stop-confirmation p { margin: 0 0 24px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.stop-confirmation-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stop-confirmation .btn { height: auto; min-height: 44px; padding: 10px 12px; font-weight: 600; }
+.stop-confirmation .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.stop-confirmation .stop-confirmation-stop { color: var(--danger); border-color: rgb(var(--danger-rgb) / 0.4); }
+.stop-confirmation .stop-confirmation-stop:hover { background: rgb(var(--danger-rgb) / 0.12); color: var(--danger); }
+@media (max-width: 420px) {
+  .stop-confirmation-actions { grid-template-columns: 1fr; gap: 10px; }
+}

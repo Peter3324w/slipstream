@@ -1,0 +1,196 @@
+/* The memory HUD (F2) and the DVR bar. Part of app.css, which imports the parts in order. */
+
+/* --------------------------------------------------------- memory HUD */
+
+.hud {
+  position: absolute; top: 12px; right: 12px;
+  min-width: 210px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.9);
+  border: 1px solid var(--stroke);
+  border-radius: var(--r-md);
+  font-family: var(--mono); font-size: 11px;
+  color: var(--text-2);
+  backdrop-filter: blur(8px);
+  z-index: 15;
+  user-select: text;
+}
+.hud h4 {
+  margin: 0 0 7px; font-family: var(--font); font-size: 11px;
+  color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.hud-row { display: flex; justify-content: space-between; gap: 16px; padding: 1px 0; }
+.hud-row .n { font-variant-numeric: tabular-nums; }
+.hud-total { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--stroke); color: var(--text); }
+.hud-total.over { color: var(--danger); }
+.hud-total.under { color: var(--green); }
+
+/* A control that is currently doing something, vs one that is switched off. */
+.ctl.is-on { color: var(--text); }
+.ctl.is-pinned { color: var(--accent); }
+.ctl.is-off { color: var(--muted); }
+.ctl.is-off:hover { color: var(--text); }
+
+/*
+ * Layout toggles live in the titlebar, not the control bar.
+ *
+ * They used to sit at the right of the controls, which are inside the video
+ * pane - so hiding chat widened the pane and threw the chat button 327px to
+ * the right (measured). Clicking the same spot again opened the quality menu
+ * instead, and chat looked like it could not be brought back. The titlebar
+ * spans the window, so these never move.
+ */
+.titlebar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.window-controls {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 1px solid var(--stroke);
+}
+.window-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--muted);
+  -webkit-app-region: no-drag;
+}
+.window-button:hover { background: var(--card-2); color: var(--text); }
+.window-button-close:hover { background: var(--danger); color: var(--on-danger); }
+.window-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.window-button:disabled { opacity: 0.45; cursor: default; }
+
+@media (max-width: 900px) {
+  .window-controls { padding-left: 6px; gap: 0; }
+  .window-button { width: 28px; height: 32px; }
+}
+
+/* ------------------------------------------------------------- DVR bar */
+
+.dvr {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.dvr-time {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+.dvr-live {
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: background 0.15s, color 0.15s;
+}
+.dvr-live:not(:disabled) { color: var(--accent); }
+.dvr-live:not(:disabled):hover { background: rgb(var(--accent-rgb) / 0.12); }
+.dvr-live.is-live { color: var(--danger); letter-spacing: 0.06em; font-weight: 700; }
+.dvr-live:disabled { cursor: default; }
+
+.dvr-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+/* The visible rail. The 16px box above it is the hit target - a 4px bar is
+   miserable to grab, which is the whole complaint about -10/+10 buttons. */
+.dvr-track::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--card-2);
+  transition: height 0.12s var(--ease);
+}
+.dvr-track:hover::before,
+.dvr-track.is-dragging::before { height: 6px; }
+
+.dvr-fill {
+  position: absolute;
+  left: 0;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--text);
+  pointer-events: none;
+  transition: height 0.12s var(--ease);
+}
+.dvr-track:hover .dvr-fill,
+.dvr-track.is-dragging .dvr-fill { height: 6px; }
+
+.dvr-thumb {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 99px;
+  background: var(--text);
+  transform: translate(-50%, 0);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s var(--ease), transform 0.12s var(--ease);
+}
+.dvr-track:hover .dvr-thumb,
+.dvr-track.is-dragging .dvr-thumb { opacity: 1; }
+.dvr-track.is-dragging .dvr-thumb { transform: translate(-50%, 0) scale(1.15); }
+
+/* Floats above the bar at the pointer: the frame from around then, when the
+   VOD has a storyboard, and the time under it. Opaque for the same reason the
+   theme popover is - it sits over a moving video frame. */
+.dvr-preview {
+  position: absolute;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.dvr-frame {
+  border-radius: var(--r-sm);
+  border: 1px solid var(--stroke);
+  background-color: var(--card);
+  background-repeat: no-repeat;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
+}
+
+.dvr-bubble {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--stroke);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dvr.is-disabled { opacity: 0.4; }
+.dvr.is-disabled .dvr-track { cursor: default; }

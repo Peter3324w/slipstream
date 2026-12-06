@@ -1,0 +1,101 @@
+/* The chat panel. Part of app.css, which imports the parts in order. */
+
+/* --------------------------------------------------------------- chat */
+
+.chat {
+  grid-area: chat;
+  width: var(--chat-w);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--stroke-soft);
+  border-radius: var(--panel-radius);
+}
+.app.chat-hidden .chat { display: none; }
+
+/* Collapsed: a strip that still says whether chat is connected. The log stays
+   mounted (the message list binds to it once) - it is only out of sight. */
+.chat { transition: width 0.24s var(--ease); overflow: hidden; }
+.app.chat-collapsed .chat { width: var(--strip-w); }
+.app.chat-collapsed .chat-head {
+  flex-direction: column;
+  justify-content: flex-start;
+  height: auto;
+  padding: 7px 0 10px;
+  gap: 12px;
+  border-bottom: 0;
+}
+.app.chat-collapsed .chat-body { display: none; }
+.chat-head .chat-state-dot::before { width: 7px; height: 7px; }
+
+.chat-head {
+  display: flex; align-items: center; gap: 7px;
+  min-height: 48px; padding: 0 12px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--stroke-soft);
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+  letter-spacing: 0.02em;
+}
+
+/*
+ * The header has a hard width budget: the pane is a fixed 340px, which leaves
+ * 315px inside the padding, and measured in Segoe UI the toggle, byte readout,
+ * both pills, the status and the Power button already want 351px of it - before
+ * the channel name. The row overflowed, .chat clips its overflow, and the first
+ * thing off the end was Power: it sat 91px outside the pane and could not be
+ * clicked at all once chat connected and the readout appeared.
+ *
+ * So: every control is pinned, and the channel name is the only item allowed to
+ * shrink. It ellipsises instead of pushing a button out of reach.
+ */
+.chat-head > * { flex: none; }
+.chat-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chat-state {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-weight: 500; color: var(--muted);
+  white-space: nowrap;
+}
+.chat-state::before {
+  content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--muted);
+}
+.chat-state.is-open::before { background: var(--green); }
+.chat-state.is-connecting::before { background: var(--muted); animation: pulse 1.2s var(--ease) infinite; }
+
+.chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 4px 10px 12px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+  user-select: text;
+  /* Chat is the hot path. Keep offscreen messages out of layout and paint. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 24px;
+}
+
+.msg { padding: 2px 0; font-size: 13px; }
+.msg .nick { font-weight: 600; }
+.msg .nick::after { content: ":"; color: var(--muted); font-weight: 400; }
+.msg .body { color: var(--text-2); }
+.msg img.emote {
+  height: 22px; vertical-align: -6px; margin: -2px 1px;
+}
+.msg-system { padding: 3px 0; font-size: 12px; color: var(--muted); font-style: italic; }
+
+.chat-jump {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  padding: 5px 12px; border-radius: 99px;
+  background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 500;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  z-index: 5;
+}
+.chat-body { position: relative; flex: 1; min-height: 0; display: flex; }
