@@ -11,6 +11,9 @@
     "build": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "lint": "oxlint --deny-warnings && node scripts/check-lines.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "ci": "npm run typecheck && npm run lint && npm test",
     "dist": "npm run build && electron-builder --win --config electron-builder.yml",
     "build:mobile": "npm run ionic:build && cap sync android",
     "apk": "npm run build:mobile && cd android && gradlew.bat assembleDebug",
@@ -25,6 +28,7 @@
     "electron": "^44.4.3",
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
+    "oxlint": "^1.96.0",
     "typescript": "^7.0.2",
     "vite": "^7.3.6"
   },

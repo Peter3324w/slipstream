@@ -144,6 +144,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
   const stageRef = useRef<HTMLElement>(null)
   const fullscreenControlsHidden = useFullscreenControls(stageRef)
   const zoom = useVideoZoom(wrapRef, videoRef)
+  const resetZoom = zoom.reset
   const logRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Player | null>(null)
   const recordingRef = useRef<PauseRecording | null>(null)
@@ -942,13 +943,13 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
           setHudVisible((v) => !v)
           break
         case '0':
-          zoom.reset()
+          resetZoom()
           break
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [seek, togglePlay, toggleChat, requestStop, stopRequested, zoom.reset, jumpLive])
+  }, [seek, togglePlay, toggleChat, requestStop, stopRequested, resetZoom, jumpLive])
 
   // --------------------------------------------------------------- view
 

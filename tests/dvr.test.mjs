@@ -83,7 +83,7 @@ test('cap and missing sequence stop with playable endlist and an explicit error'
 })
 
 test('startup cleans only dedicated root; stop aborts and deletes before resolving',async t=>{
-  const {dvr,root,parent}=await fixture(t,{fetch:async(url,init)=>{
+  const {dvr,root,parent}=await fixture(t,{fetch:async(url)=>{
     if(String(url).endsWith('.ts'))return new Response('data')
     return new Response(media(0))
   }})
