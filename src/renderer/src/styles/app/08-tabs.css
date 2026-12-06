@@ -1,0 +1,105 @@
+/* The tab bar: a row above the player and chat (the rail spans past it, since
+   favourites belong to the window, not to a tab). Part of app.css. */
+
+.app.has-tabs {
+  grid-template-rows: 48px 34px minmax(0, 1fr);
+  grid-template-areas:
+    "titlebar titlebar titlebar"
+    "rail tabs tabs"
+    "rail stage chat";
+}
+.app.has-tabs.rail-hidden {
+  grid-template-areas: "titlebar titlebar" "tabs tabs" "stage chat";
+}
+.app.has-tabs.chat-hidden {
+  grid-template-areas: "titlebar titlebar" "rail tabs" "rail stage";
+}
+.app.has-tabs.rail-hidden.chat-hidden {
+  grid-template-areas: "titlebar" "tabs" "stage";
+}
+/* The rail starts at the tab row, so it lines up with the top of the bar. */
+.app.has-tabs .rail { grid-row: 2 / 4; }
+
+.tab-page { height: 100%; }
+.tab-page[hidden] { display: none; }
+
+.tab-strip-area { grid-area: tabs; min-width: 0; }
+
+.tab-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 200px;
+  min-width: 72px;
+  height: 100%;
+  padding: 0 6px 0 14px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+.tab:hover { color: var(--text-2); background: rgb(var(--wash-rgb) / 0.04); }
+.tab.is-active {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--stroke-soft);
+}
+
+.tab-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Same language as the rail: red is live, grey a past broadcast, pulsing while
+   loading, and the danger colour hollow when it could not play. */
+.tab-dot { width: 7px; height: 7px; border-radius: 99px; flex: none; background: var(--muted); }
+.tab.is-live .tab-dot { background: var(--danger); }
+.tab.is-loading .tab-dot { background: var(--accent); animation: tab-pulse 1s ease-in-out infinite alternate; }
+.tab.is-error .tab-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--danger); }
+@keyframes tab-pulse { from { opacity: 0.35; } to { opacity: 1; } }
+
+.tab-close {
+  width: 22px; height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.tab:hover .tab-close, .tab.is-active .tab-close, .tab-close:focus-visible { opacity: 1; }
+.tab-close:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.1); }
+
+.tab-new {
+  width: 30px; height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+  transition: color 0.15s, background 0.15s;
+}
+.tab-new:hover { color: var(--text); background: rgb(var(--wash-rgb) / 0.08); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tab.is-loading .tab-dot { animation: none; }
+}
