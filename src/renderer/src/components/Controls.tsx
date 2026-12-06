@@ -2,12 +2,15 @@ import type { Storyboard } from '@shared/types'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { QualityLevel } from '@/player/hls'
 import type { RecordingState } from '@/player/pauseRecording'
-import { Layers, Pause, Play, Stop, Volume, VolumeOff } from './Icons'
+import { Layers, Pause, Play, Stop, Volume, VolumeOff, Theatre } from './Icons'
 import { DvrBar } from './DvrBar'
 import { FullscreenButton } from './FullscreenButton'
 
 interface Props {
   fullscreenTarget: RefObject<HTMLElement | null>
+  /** Desktop only: theatre mode hides the favourites column. */
+  theatre?: boolean
+  onTheatre?: () => void
   ready: boolean
   playing: boolean
   onPlayPause: () => void
@@ -118,6 +121,13 @@ export function Controls(props: Props): React.JSX.Element {
           aria-label="Volume"
         />
       </div>
+
+      {props.onTheatre && (
+        <button className={`ctl ${props.theatre ? 'is-pinned' : ''}`} onClick={props.onTheatre}
+          title={props.theatre ? 'Leave theatre mode  (T)' : 'Theatre mode  (T)'} aria-pressed={props.theatre} aria-label="Theatre mode">
+          <Theatre size={16} />
+        </button>
+      )}
 
       <FullscreenButton target={props.fullscreenTarget} />
 

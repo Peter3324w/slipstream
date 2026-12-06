@@ -1,0 +1,143 @@
+/* Desktop player: the controls float over the bottom of the picture and show
+   on hover (or while paused); the channel info sits under the picture, or as a
+   card over its top in theatre mode. Part of app.css. */
+
+.stage.is-desktop .video-wrap > .controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding-top: 28px;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0));
+  border-radius: 0;
+}
+.stage.is-desktop .video-wrap > .controls,
+.stage.is-desktop .stream-card {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease);
+}
+.stage.is-desktop .video-wrap:hover > .controls,
+.stage.is-desktop .video-wrap:focus-within > .controls,
+.stage.is-desktop.is-paused .video-wrap > .controls,
+.stage.is-desktop .video-wrap:hover > .stream-card,
+.stage.is-desktop.is-paused .video-wrap > .stream-card {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* With nothing under the picture (theatre, or no stream yet) it is the whole
+   rounded player. */
+.stage.is-desktop.is-theatre .video-wrap,
+.stage.is-desktop.no-video .video-wrap { border-radius: calc(var(--panel-radius) - 1px); }
+
+/* --------------------------------------------------- info under the picture */
+
+.stream-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px 14px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.stage:fullscreen .stream-bar,
+.app.is-browsing .stream-bar { display: none; }
+
+.stream-avatar-wrap { position: relative; flex: none; }
+.stream-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 99px;
+  display: block;
+  object-fit: cover;
+}
+.stream-bar .stream-avatar { box-shadow: 0 0 0 2px var(--danger); }
+.stream-bar:has(.stream-badge.is-vod) .stream-avatar { box-shadow: none; }
+.stream-avatar-blank {
+  display: grid;
+  place-items: center;
+  background: var(--card-2);
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: 20px;
+}
+.stream-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.stream-badge.is-vod { background: var(--card-2); color: var(--text-2); }
+
+.stream-text { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.stream-name { font-weight: 700; font-size: 15px; color: var(--text); }
+.stream-title {
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stream-game { font-size: 13px; color: var(--accent); font-weight: 600; }
+
+.stream-side {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.stream-stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.stream-viewers { display: inline-flex; align-items: center; gap: 5px; color: var(--danger); font-weight: 600; }
+.stream-uptime { color: var(--muted); }
+.stream-fav {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: var(--card-2);
+  color: var(--text-2);
+  transition: background 0.15s, color 0.15s;
+}
+.stream-fav:hover { background: rgb(var(--wash-rgb) / 0.14); color: var(--text); }
+.stream-fav.is-on { color: var(--danger); }
+
+/* ---------------------------------------------- theatre: card over the top */
+
+.stream-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 30px;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0));
+}
+.stream-card .stream-avatar { width: 48px; height: 48px; }
+.stream-card .stream-name { color: #fff; }
+.stream-card .stream-title { color: rgb(255 255 255 / 0.9); }
+.stream-sub { font-size: 13px; color: rgb(255 255 255 / 0.85); }
+.stream-sub b { color: var(--accent); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage.is-desktop .video-wrap > .controls, .stage.is-desktop .stream-card { transition: none; }
+}

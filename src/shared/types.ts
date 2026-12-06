@@ -227,6 +227,8 @@ export interface ChannelSummary {
   avatar: string | null
   live: boolean
   viewers: number | null
+  /** Epoch ms the current broadcast went live; null when offline or unknown. */
+  startedAt?: number | null
   game: string | null
   title: string | null
   /**

@@ -30,6 +30,7 @@ import { WindowControls } from './components/WindowControls'
 import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, vodAge, withTimeout, writeFlag } from './lib/appHelpers'
 import { useSyncedState } from './lib/useSyncedState'
 import { ChatBubble, Rail, Star } from './components/Icons'
+import { StreamInfo } from './components/StreamInfo'
 import { useFavourites } from './lib/useFavourites'
 import { useShortcuts } from './lib/useShortcuts'
 
@@ -46,6 +47,7 @@ const RAIL_KEY = 'slipstream.rail'
 /** Collapsed is not hidden: the panel stays on screen as a slim strip. */
 const RAIL_COLLAPSED_KEY = 'slipstream.railCollapsed'
 const CHAT_COLLAPSED_KEY = 'slipstream.chatCollapsed'
+const THEATRE_KEY = 'slipstream.theatre'
 /**
  * Sign-in is optional in a way the rest of this app is not: watching, reading
  * chat, emotes and favourites all work with no account. It is only needed to
@@ -86,6 +88,8 @@ interface AppProps {
 export default function App({
   initialWatch, onHome, slot = 'main', active = true, tabBar, onInfo, onOpenInNewTab
 }: AppProps = {}): React.JSX.Element {
+  /** The tabbed desktop window, as opposed to the phone app's single player. */
+  const desktop = tabBar !== undefined
   // Refs, so the callbacks below stay stable; the slot never changes for a tab.
   const bridgeRef = useRef(tabBridge(slot))
   const onInfoRef = useRef(onInfo)
@@ -137,6 +141,7 @@ export default function App({
   const [showJump, setShowJump] = useState(false)
   const { favourites, rows, mutateFavourites, setSavedFavourites: updateProfileFavourites } = useFavourites()
   // Panel layout is the window's, not the tab's: the same in every tab.
+  const [theatre, setTheatre] = useSyncedState(THEATRE_KEY, () => readFlag(THEATRE_KEY))
   const [railVisible, setRailVisible] = useSyncedState(RAIL_KEY, () => localStorage.getItem(RAIL_KEY) !== '0')
   const [railCollapsed, setRailCollapsed] = useSyncedState(RAIL_COLLAPSED_KEY, () => readFlag(RAIL_COLLAPSED_KEY))
   const [chatCollapsed, setChatCollapsed] = useSyncedState(CHAT_COLLAPSED_KEY, () => readFlag(CHAT_COLLAPSED_KEY))
@@ -417,6 +422,13 @@ export default function App({
       return !v
     })
   }, [setRailCollapsed])
+
+  const toggleTheatre = useCallback((): void => {
+    setTheatre((v) => {
+      writeFlag(THEATRE_KEY, !v)
+      return !v
+    })
+  }, [setTheatre])
 
   const toggleChatCollapsed = useCallback((): void => {
     setChatCollapsed((v) => {
@@ -822,7 +834,8 @@ export default function App({
     }),
     requestStop,
     toggleHud: () => setHudVisible((v) => !v),
-    resetZoom
+    resetZoom,
+    toggleTheatre: desktop ? toggleTheatre : undefined
   })
 
   // --------------------------------------------------------------- view
@@ -845,6 +858,54 @@ export default function App({
     return !visible
   })
   const isFavourite = channel !== null && favourites.includes(channel)
+  const toggleFavourite = (): void => {
+    if (channel) void mutateFavourites(isFavourite ? window.slipstream.favourites.remove : window.slipstream.favourites.add, channel)
+  }
+  /** Theatre mode folds the favourites column away (desktop only). */
+  const inTheatre = desktop && theatre
+  const railShown = railVisible && !inTheatre
+
+  const controls = (
+    <Controls
+      fullscreenTarget={stageRef}
+      theatre={theatre}
+      onTheatre={desktop ? toggleTheatre : undefined}
+      ready={phase.kind === 'playing'}
+      vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
+      storyboard={phase.kind === 'playing' ? phase.stream.video?.storyboard : null}
+      playing={recording.kind === 'preparing' ? !!recording.resumeRequested : playing}
+      onPlayPause={togglePlay}
+      onStop={requestStop}
+      canStop={phase.kind !== 'idle'}
+      onSeek={seek}
+      dvr={dvr}
+      onSeekTo={(time) => playerRef.current?.seekTo(time)}
+      onJumpLive={jumpLive}
+      recording={recording}
+      volume={volume}
+      muted={muted}
+      onVolume={(v) => {
+        setVolume(v)
+        if (v > 0) setMuted(false)
+      }}
+      onToggleMute={() => setMuted((v) => !v)}
+      levels={levels}
+      pinnedLabel={pinnedLabel}
+      activeLevel={activeLevel}
+      onPick={(label) => {
+        pinnedRef.current = label
+        setPinnedLabel(label)
+        if (label === null) {
+          localStorage.removeItem(QUALITY_KEY)
+          playerRef.current?.setLevel(-1)
+        } else {
+          localStorage.setItem(QUALITY_KEY, label)
+          const match = levels.find((l) => l.label === label)
+          if (match) playerRef.current?.setLevel(match.index)
+        }
+      }}
+    />
+  )
   const chatShown = !(chatCollapsed || !chatVisible)
 
   const menu = (
@@ -881,7 +942,7 @@ export default function App({
 
   return (
     <div
-      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${railVisible ? '' : 'rail-hidden'} ${railCollapsed ? 'rail-collapsed' : ''} ${chatCollapsed || !chatVisible ? 'chat-collapsed' : ''}`}
+      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${railShown ? '' : 'rail-hidden'} ${railCollapsed ? 'rail-collapsed' : ''} ${chatCollapsed || !chatVisible ? 'chat-collapsed' : ''}`}
     >
       <header className="titlebar">
         {onHome && <button className="mobile-back" aria-label="Back to home" onClick={() => { stop(); onHome() }}>
@@ -926,13 +987,15 @@ export default function App({
             <button className={`toolbar-btn ${isFavourite ? 'is-on' : ''}`} disabled={!channel}
               title={channel ? (isFavourite ? 'Remove from favourites' : 'Add to favourites') : 'Open a channel to add it to favourites'}
               aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'} aria-pressed={isFavourite}
-              onClick={() => {
-                if (channel) void mutateFavourites(isFavourite ? window.slipstream.favourites.remove : window.slipstream.favourites.add, channel)
-              }}>
+              onClick={toggleFavourite}>
               <Star size={18} />
             </button>
-            <button className={`toolbar-btn ${railVisible ? 'is-on' : ''}`} onClick={toggleRailVisible}
-              title={`${railVisible ? 'Hide' : 'Show'} favourites  (B)`} aria-label="Show favourites" aria-pressed={railVisible}>
+            <button className={`toolbar-btn ${railShown ? 'is-on' : ''}`}
+              onClick={() => {
+                // In theatre mode the column is folded away; asking for it leaves theatre.
+                if (inTheatre) { toggleTheatre(); if (!railVisible) toggleRailVisible() } else toggleRailVisible()
+              }}
+              title={`${railShown ? 'Hide' : 'Show'} favourites  (B)`} aria-label="Show favourites" aria-pressed={railShown}>
               <Rail size={18} />
             </button>
             <button className={`toolbar-btn ${chatShown ? 'is-on' : ''}`} onClick={toggleChatPanel}
@@ -964,11 +1027,11 @@ export default function App({
         onAdd={(login) => void mutateFavourites(window.slipstream.favourites.add, login)}
       />
 
-      <main className={`stage glass-frame${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}`} ref={stageRef}>
+      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}`} ref={stageRef}>
         {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
           favourites={favourites} onFavouritesChange={updateProfileFavourites}
           onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}
-        {stream && (
+        {stream && !desktop && (
           <header className="now-playing">
             {stream.kind === 'vod' ? (
               <span className="vod-dot" title={vodAge(stream.video?.recordedAt)}>
@@ -1009,45 +1072,16 @@ export default function App({
             />
           )}
           {hudVisible && <MemoryHud />}
+          {desktop && stream && inTheatre && (
+            <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} />
+          )}
+          {desktop && controls}
         </div>
+        {desktop && stream && !inTheatre && (
+          <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} />
+        )}
 
-        <Controls
-          fullscreenTarget={stageRef}
-          ready={phase.kind === 'playing'}
-          vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
-          storyboard={phase.kind === 'playing' ? phase.stream.video?.storyboard : null}
-          playing={recording.kind === 'preparing' ? !!recording.resumeRequested : playing}
-          onPlayPause={togglePlay}
-          onStop={requestStop}
-          canStop={phase.kind !== 'idle'}
-          onSeek={seek}
-          dvr={dvr}
-          onSeekTo={(time) => playerRef.current?.seekTo(time)}
-          onJumpLive={jumpLive}
-          recording={recording}
-          volume={volume}
-          muted={muted}
-          onVolume={(v) => {
-            setVolume(v)
-            if (v > 0) setMuted(false)
-          }}
-          onToggleMute={() => setMuted((v) => !v)}
-          levels={levels}
-          pinnedLabel={pinnedLabel}
-          activeLevel={activeLevel}
-          onPick={(label) => {
-            pinnedRef.current = label
-            setPinnedLabel(label)
-            if (label === null) {
-              localStorage.removeItem(QUALITY_KEY)
-              playerRef.current?.setLevel(-1)
-            } else {
-              localStorage.setItem(QUALITY_KEY, label)
-              const match = levels.find((l) => l.label === label)
-              if (match) playerRef.current?.setLevel(match.index)
-            }
-          }}
-        />
+        {!desktop && controls}
         <StopConfirmation
           open={stopRequested}
           hasBuffer={recording.kind === 'preparing' || recording.kind === 'recording'}

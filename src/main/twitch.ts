@@ -642,8 +642,8 @@ const SUMMARY_QUERY = `query Favourites($logins: [String!]) {
   users(logins: $logins) {
     login
     displayName
-    profileImageURL(width: 50)
-    stream { viewersCount game { displayName } }
+    profileImageURL(width: 70)
+    stream { viewersCount createdAt game { displayName } }
     broadcastSettings { title }
   }
 }`
@@ -655,7 +655,7 @@ interface GqlUser {
   login: string
   displayName?: string
   profileImageURL?: string
-  stream?: { viewersCount?: number; game?: { displayName?: string } | null } | null
+  stream?: { viewersCount?: number; createdAt?: string; game?: { displayName?: string } | null } | null
   broadcastSettings?: { title?: string } | null
 }
 
@@ -694,6 +694,7 @@ export async function channelSummaries(logins: string[]): Promise<ChannelSummary
             avatar: user.profileImageURL ?? null,
             live: Boolean(stream),
             viewers: stream?.viewersCount ?? null,
+            startedAt: stream?.createdAt ? Date.parse(stream.createdAt) || null : null,
             game: stream?.game?.displayName ?? null,
             title: user.broadcastSettings?.title ?? null,
             exists: true
