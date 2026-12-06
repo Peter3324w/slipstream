@@ -31,6 +31,8 @@
   margin-inline: calc(-1 * var(--shell-inset));
 }
 .app.has-tabs > .titlebar {
+  /* The search is 40px narrower here than on its own (600px). */
+  grid-template-columns: minmax(112px, 1fr) minmax(0, 560px) minmax(112px, 1fr);
   background: var(--card-2);
   border: 0;
   border-bottom: 1px solid var(--stroke-soft);
