@@ -48,7 +48,7 @@
   align-items: stretch;
   gap: 8px;
   min-width: 0;
-  padding: 0 6px 0 calc(var(--shell-inset) - 2px);
+  padding: 0 6px 0 0;
   background: var(--surface);
   border-radius: 0;
   -webkit-app-region: drag;
@@ -113,6 +113,9 @@
 }
 .tab.is-active::before { left: -10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--card-2) 10px); }
 .tab.is-active::after { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--card-2) 10px); }
+/* The first tab starts at the window's left edge: square on that side, no foot. */
+.tab:first-child { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.tab.is-active:first-child::before { display: none; }
 
 .tab-label {
   flex: 1;
