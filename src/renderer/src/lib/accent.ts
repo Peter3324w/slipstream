@@ -10,9 +10,9 @@
  *
  * Ported from PlayTime's lib/util.js, where the clamps and the hue-nudging were
  * worked out. The one addition is --accent-rgb, which PlayTime has no need for
- * and Slipstream does: .chat-7tv.is-on washes itself with
- * rgb(var(--accent-rgb) / 0.12), and a deriver that forgot it would leave the
- * sync and EMOTES pills tinted with the previous accent under every new pick.
+ * and Slipstream does: the active menu item, the current rail item and other
+ * selected states wash themselves with rgb(var(--accent-rgb) / 0.12), and a
+ * deriver that forgot it would leave them tinted with the previous accent.
  */
 
 export type RGB = [number, number, number]
