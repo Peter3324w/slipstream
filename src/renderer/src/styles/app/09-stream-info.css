@@ -38,7 +38,12 @@
 .stage.is-desktop {
   --video-ar: 1.7778;
   --info-h: 86px;
-  container-type: size;
+  /* The box ends right after the info bar instead of running to the bottom.
+     It can't measure its own height then, so the room it may take is the
+     window minus the tab and search rows (88px) and the 8px margins. */
+  --stage-max: calc(100vh - 104px);
+  align-self: start;
+  container-type: inline-size;
   /* The stage keeps its black, bordered container around the picture and
      the info bar. */
 }
@@ -46,13 +51,16 @@
 .stage.is-desktop.no-video,
 .stage.is-desktop:fullscreen {
   --info-h: 0px;
+  --stage-max: 100cqh;
+  align-self: stretch;
+  container-type: size;
   justify-content: center;
 }
 .stage.is-desktop .video-wrap {
   flex: none;
   align-self: center;
-  width: min(100cqw, (100cqh - var(--info-h)) * var(--video-ar));
-  height: min(100cqh - var(--info-h), 100cqw / var(--video-ar));
+  width: min(100cqw, (var(--stage-max) - var(--info-h)) * var(--video-ar));
+  height: min(var(--stage-max) - var(--info-h), 100cqw / var(--video-ar));
   background: #000;
   border-radius: calc(var(--panel-radius) - 1px);
 }
