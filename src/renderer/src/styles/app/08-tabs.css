@@ -74,10 +74,11 @@
   width: 230px;
   flex: 0 1 auto;
   min-width: 56px;
-  height: 32px;
-  margin-bottom: 4px;
+  /* Every tab is the active tab's shape - full height, square at the bottom -
+     so tabs meet edge to edge with no strip under them or notch between. */
+  height: 36px;
   padding: 0 6px 0 12px;
-  border-radius: var(--r-md);
+  border-radius: var(--r-md) var(--r-md) 0 0;
   color: var(--muted);
   font-size: 13px;
   cursor: default;
@@ -98,8 +99,6 @@
 /* The active tab is the toolbar's colour and runs down into it, with the
    curved feet Chrome draws where it meets the toolbar. */
 .tab.is-active {
-  height: 36px;
-  margin-bottom: 0;
   color: var(--text);
   background: var(--card-2);
   border-radius: var(--r-md) var(--r-md) 0 0;
