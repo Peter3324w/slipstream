@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   AuthStatus,
-  ChannelSummary,
   EmoteProvider,
   ResolveFailure,
   ResolveResult,
@@ -28,6 +27,9 @@ import { SignIn } from './components/SignIn'
 import { Placeholder } from './components/Placeholder'
 import { ChannelProfile } from './components/ChannelProfile'
 import { WindowControls } from './components/WindowControls'
+import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, vodAge, withTimeout, writeFlag } from './lib/appHelpers'
+import { useFavourites } from './lib/useFavourites'
+import { useShortcuts } from './lib/useShortcuts'
 
 type Phase =
   | { kind: 'idle' }
@@ -48,8 +50,6 @@ const CHAT_COLLAPSED_KEY = 'slipstream.chatCollapsed'
  * *send* messages, so the entry point can be put away without losing anything.
  */
 const HIDE_SIGNIN_KEY = 'slipstream.hideSignIn'
-/** Twitch changes slowly; a minute is responsive without hammering GQL. */
-const SUMMARY_POLL_MS = 60_000
 const EMOTES_KEY = 'slipstream.emotes'
 /** Stored as "off" only; Twitch's own emotes are the default. */
 const TWITCH_EMOTES_OFF_KEY = 'slipstream.twitchEmotesOff'
@@ -58,80 +58,6 @@ const CHAT_SYNC_OFF_KEY = 'slipstream.chatSyncOff'
 
 /** Said once, in the log, so replay is never mistaken for a live room. */
 const VOD_CHAT_NOTE = 'Replaying chat as it was said. Pause or seek and it follows the video.'
-
-/** A saved favourite Twitch has not been asked about yet, or could not answer for. */
-function unchecked(login: string): ChannelSummary {
-  return {
-    login,
-    display: login,
-    avatar: null,
-    live: false,
-    viewers: null,
-    game: null,
-    title: null,
-    exists: null
-  }
-}
-
-function readFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === '1'
-  } catch {
-    return false
-  }
-}
-
-function writeFlag(key: string, on: boolean): void {
-  try {
-    if (on) localStorage.setItem(key, '1')
-    else localStorage.removeItem(key)
-  } catch {
-    // A collapsed panel that forgets itself on restart is not worth an error.
-  }
-}
-
-/**
- * Main asks Twitch directly first (8s token + 10s playlist caps) and only falls back
- * to streamlink (45s) when that fails, so this only fires when main is genuinely
- * stuck rather than merely slow. It exists
- * because the alternative failure mode is a spinner that never resolves, which is
- * exactly how a broken preload bridge presented: silent, and indistinguishable from
- * a slow network.
- */
-const RESOLVE_TIMEOUT_MS = 60_000
-
-function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), ms)
-    work.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (err) => {
-        clearTimeout(timer)
-        reject(err)
-      }
-    )
-  })
-}
-
-/**
- * The preload bridge is all or nothing. If it failed to load there is no point
- * pretending the app works - say so, and say that it is a build problem, because
- * it looks exactly like a network one.
- */
-/** "recorded 3 days ago", for the VOD badge's tooltip. */
-function vodAge(recordedAt: number | null | undefined): string {
-  if (!recordedAt) return 'A past broadcast'
-  const days = Math.floor((Date.now() - recordedAt) / 86_400_000)
-  if (days <= 0) return 'Recorded today'
-  return `Recorded ${days} day${days === 1 ? '' : 's'} ago`
-}
-
-function bridgeReady(): boolean {
-  return typeof window.slipstream?.resolve === 'function'
-}
 
 interface AppProps {
   initialWatch?: string
@@ -181,8 +107,7 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
   const [muted, setMuted] = useState(false)
   const [chatState, setChatState] = useState<ChatState>('idle')
   const [showJump, setShowJump] = useState(false)
-  const [favourites, setFavourites] = useState<string[]>([])
-  const [summaries, setSummaries] = useState<ChannelSummary[]>([])
+  const { favourites, rows, mutateFavourites, setSavedFavourites: updateProfileFavourites } = useFavourites()
   const [railVisible, setRailVisible] = useState(() => localStorage.getItem(RAIL_KEY) !== '0')
   const [railCollapsed, setRailCollapsed] = useState(() => readFlag(RAIL_COLLAPSED_KEY))
   const [chatCollapsed, setChatCollapsed] = useState(() => readFlag(CHAT_COLLAPSED_KEY))
@@ -253,27 +178,6 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
   const credentials = useCallback(async () => {
     if (!bridgeReady()) return null
     return window.slipstream.auth.chatCredentials()
-  }, [])
-
-  const refreshSummaries = useCallback(async (logins: string[]): Promise<void> => {
-    if (!bridgeReady()) return
-    if (!logins.length) {
-      setSummaries([])
-      return
-    }
-    try {
-      const next = await window.slipstream.favourites.summaries(logins)
-      // A batch that failed comes back as "could not check". If we already knew
-      // better from the last poll, keep that rather than wiping it.
-      setSummaries((prev) =>
-        next.map((row) =>
-          row.exists === null ? (prev.find((p) => p.login === row.login) ?? row) : row
-        )
-      )
-    } catch {
-      // Leave the previous rows up. A failed poll is not worth blanking a list
-      // the user is reading, and the next tick will correct it.
-    }
   }, [])
 
   const loadEmotes = useCallback(async (login: string): Promise<void> => {
@@ -491,20 +395,6 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
       return !v
     })
   }, [])
-
-  const mutateFavourites = useCallback(
-    async (fn: (login: string) => Promise<string[]>, login: string): Promise<void> => {
-      if (!bridgeReady()) return
-      try {
-        const next = await fn(login)
-        setFavourites(next)
-        void refreshSummaries(next)
-      } catch {
-        // The list on disk is unchanged, so the UI is still telling the truth.
-      }
-    },
-    [refreshSummaries]
-  )
 
   const cancel = useCallback((): void => {
     // Clearing the ref makes any in-flight resolve discard itself on return.
@@ -783,30 +673,6 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
 
   useEffect(() => {
     if (!bridgeReady()) return
-    void window.slipstream.favourites
-      .list()
-      .then((list) => {
-        setFavourites(list)
-        void refreshSummaries(list)
-      })
-      .catch(() => undefined)
-  }, [refreshSummaries])
-
-  // Poll, and catch up whenever the window is looked at again - coming back to
-  // the app is exactly when a stale live/offline dot would mislead.
-  useEffect(() => {
-    if (!favourites.length) return
-    const tick = (): void => void refreshSummaries(favourites)
-    const id = setInterval(tick, SUMMARY_POLL_MS)
-    window.addEventListener('focus', tick)
-    return () => {
-      clearInterval(id)
-      window.removeEventListener('focus', tick)
-    }
-  }, [favourites, refreshSummaries])
-
-  useEffect(() => {
-    if (!bridgeReady()) return
     void window.slipstream.auth.status().then(setAuth)
     return window.slipstream.auth.onChanged(setAuth)
   }, [])
@@ -893,71 +759,26 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     })
   }, [])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      // Let the modal's focused buttons and Escape handle keys normally.
-      if (stopRequested) return
-      const target = e.target as HTMLElement | null
-      // Only bail for real text entry. Bailing for every input meant that once
-      // you touched the volume slider, every shortcut silently stopped working.
-      const typing =
-        (target instanceof HTMLInputElement && target.type !== 'range') ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable === true
-      if (typing) return
-
-      switch (e.key.toLowerCase()) {
-        case ' ':
-          e.preventDefault()
-          togglePlay()
-          break
-        case 'arrowleft':
-          e.preventDefault()
-          seek(-10)
-          break
-        case 'arrowright':
-          e.preventDefault()
-          seek(10)
-          break
-        case 'l':
-          // A VOD has no live edge; this would jump to its last second.
-          if (!vodRef.current) jumpLive()
-          break
-        case 'm':
-          setMuted((v) => !v)
-          break
-        case 'c':
-          toggleChat()
-          break
-        case 'b':
-          setRailVisible((v) => {
-            localStorage.setItem(RAIL_KEY, v ? '0' : '1')
-            return !v
-          })
-          break
-        case 'x':
-          e.preventDefault()
-          if (!e.repeat) requestStop()
-          break
-        case 'f2':
-          setHudVisible((v) => !v)
-          break
-        case '0':
-          resetZoom()
-          break
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [seek, togglePlay, toggleChat, requestStop, stopRequested, resetZoom, jumpLive])
+  useShortcuts({
+    blocked: stopRequested,
+    togglePlay,
+    seek,
+    // A VOD has no live edge; L would jump to its last second.
+    jumpLive: () => { if (!vodRef.current) jumpLive() },
+    toggleMute: () => setMuted((v) => !v),
+    toggleChat,
+    toggleRail: () => setRailVisible((v) => {
+      localStorage.setItem(RAIL_KEY, v ? '0' : '1')
+      return !v
+    }),
+    requestStop,
+    toggleHud: () => setHudVisible((v) => !v),
+    resetZoom
+  })
 
   // --------------------------------------------------------------- view
 
   const stream = phase.kind === 'playing' ? phase.stream : null
-  const updateProfileFavourites = (items: string[]): void => {
-    setFavourites(items)
-    void refreshSummaries(items)
-  }
   const browse = (raw: string): void => {
     const target = parseWatchInput(raw)
     if (!target || target.kind === 'vod') { void start(raw); return }
@@ -965,10 +786,6 @@ export default function App({ initialWatch, onHome }: AppProps = {}): React.JSX.
     setInput(target.login)
     setProfileLogin(target.login)
   }
-
-  // Rows come from the saved list, not from the lookup. Otherwise a slow or
-  // failed first poll shows "nothing here yet" over a list that is on disk.
-  const rows = favourites.map((login) => summaries.find((s) => s.login === login) ?? unchecked(login))
 
   const toggleChatPanel = (): void => {
     if (!chatVisible) toggleChat()
