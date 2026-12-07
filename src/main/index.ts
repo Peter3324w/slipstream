@@ -97,10 +97,10 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
  * the preload bridge. If the port is taken the devtools server simply does not
  * start; it is a convenience, so it must never stop the app launching.
  */
-// Only on request: an open port lets any local program run code in the window
-// and read the Twitch login. Never in a packaged build.
 registerAppScheme()
 
+// Only on request: an open port lets any local program run code in the window
+// and read the Twitch login. Never in a packaged build.
 const debugPort = process.env.SLIPSTREAM_DEBUG_PORT?.trim()
 if (!app.isPackaged && debugPort && /^\d{2,5}$/.test(debugPort)) {
   app.commandLine.appendSwitch('remote-debugging-port', debugPort)

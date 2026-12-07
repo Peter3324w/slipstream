@@ -24,6 +24,8 @@ async function load(): Promise<void> {
   const api = window.slipstream?.follows
   if (!api || !signedIn) return
   const next = await api.live().catch(() => null)
+  // Signed out (or every view closed) while it was on its way: drop it.
+  if (!signedIn) return
   rows = next ?? []
   emit()
 }
