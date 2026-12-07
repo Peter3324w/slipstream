@@ -81,7 +81,11 @@ export function tabBridge(slot: string): TabBridge {
       const api = window.slipstream.dvr
       if (!api) return undefined
       return {
-        start: (rendition, programDateTime) => api.start(rendition, programDateTime, slot),
+        // Main's own words, without Electron's "Error invoking remote method" wrapper.
+        start: (rendition, programDateTime) => api.start(rendition, programDateTime, slot).catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error)
+          throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''))
+        }),
         status: () => api.status(slot),
         position: (mediaSeconds) => api.position(mediaSeconds, slot),
         stop: () => api.stop(slot)

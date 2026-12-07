@@ -86,7 +86,13 @@ export class Player {
 
   constructor(
     private readonly video: HTMLVideoElement,
-    private readonly events: PlayerEvents
+    private readonly events: PlayerEvents,
+    /**
+     * Small (a multi-view tile): pick the rendition that fits the tile rather
+     * than the best one, and keep only seconds of video in memory, since up to
+     * nine of these run at once and none of them can be rewound.
+     */
+    private readonly small = false
   ) {}
 
   static get supported(): boolean {
@@ -103,12 +109,13 @@ export class Player {
 
     const hls = new Hls({
       enableWorker: true,
-      backBufferLength: BACK_BUFFER_SECONDS,
+      backBufferLength: this.small ? 6 : BACK_BUFFER_SECONDS,
+      ...(this.small ? { maxBufferLength: 8, maxMaxBufferLength: 12 } : {}),
       // Twitch is plain HLS, not LL-HLS; asking for low-latency mode only adds work.
       lowLatencyMode: false,
       // Start on the highest rendition rather than ramping up from 160p.
       startLevel: -1,
-      capLevelToPlayerSize: false,
+      capLevelToPlayerSize: this.small,
       ...(options.recorded ? { liveSyncDurationCount: Number.MAX_SAFE_INTEGER, liveMaxLatencyDurationCount: Infinity, maxBufferLength: 30 } : {}),
       ...(startAt !== undefined && startAt >= 0 ? { startPosition: startAt } : {})
     })

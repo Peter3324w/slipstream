@@ -1,0 +1,306 @@
+/* Multi-view: a tab that splits the player into up to nine live streams.
+   Part of app.css. */
+
+.app.is-multi > .rail, .app.is-multi > .stage { margin-top: var(--panel-gap); }
+
+.multi-stage {
+  overflow: hidden;
+  padding: 4px;
+  container-type: size;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Every tile is 16:9, so the pictures sit the grid gap apart instead of
+   floating in black bars: the grid is as large as fits the player at the
+   shape its columns and rows make, and is centred in it. */
+.multi-grid {
+  --gap: 4px;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  width: min(100cqw, (100cqh - (var(--rows) - 1) * var(--gap)) * 16 / 9 * var(--cols) / var(--rows) + (var(--cols) - 1) * var(--gap));
+  height: min(100cqh, (100cqw - (var(--cols) - 1) * var(--gap)) * 9 / 16 * var(--rows) / var(--cols) + (var(--rows) - 1) * var(--gap));
+}
+
+.multi-tile {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #000;
+  border-radius: calc(var(--panel-radius) - 6px);
+}
+.multi-tile video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.multi-tile:fullscreen { border-radius: 0; }
+
+.multi-tile-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.multi-tile-note.is-error b { color: var(--text); font-size: 14px; }
+.multi-tile-note.is-error span { color: var(--muted); max-width: 320px; }
+.multi-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 99px;
+  border: 2px solid rgb(255 255 255 / 0.15);
+  border-top-color: var(--accent);
+  animation: multi-spin 0.8s linear infinite;
+}
+@keyframes multi-spin { to { transform: rotate(360deg); } }
+
+/* LIVE / VOD, top left, with the bar. */
+.multi-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+.multi-badge.is-vod { background: rgb(0 0 0 / 0.7); }
+
+/* The tile's controls, over the bottom of the picture: on hover, while
+   paused, or while one of its menus is open. */
+.multi-tile-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 26px 10px 10px;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0));
+  cursor: default;
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
+}
+.multi-tile:hover .multi-tile-bar,
+.multi-tile.is-paused .multi-tile-bar,
+.multi-tile.has-menu .multi-tile-bar,
+.multi-tile-bar:has(:focus-visible),
+.multi-tile:hover .multi-badge,
+.multi-tile.is-paused .multi-badge { opacity: 1; }
+.multi-tile-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.multi-tile-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.multi-tile-who img, .multi-tile-initial {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 99px;
+  object-fit: cover;
+}
+.multi-tile-initial {
+  display: grid;
+  place-items: center;
+  background: var(--card-2);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.multi-tile-text { min-width: 0; display: flex; flex-direction: column; }
+.multi-tile-name { font-size: 13px; font-weight: 700; color: #fff; }
+.multi-tile-title {
+  font-size: 12px;
+  color: rgb(255 255 255 / 0.75);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.multi-tile-btn {
+  height: 30px;
+  min-width: 30px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 7px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-size: 18px;
+  line-height: 1;
+  transition: background 0.15s, color 0.15s;
+}
+.multi-tile-btn:hover:not(:disabled) { background: rgb(255 255 255 / 0.2); }
+.multi-tile-btn:disabled { opacity: 0.4; }
+.multi-tile-btn.is-on { background: #fff; color: #000; }
+.multi-tile-btn.is-on:hover { background: rgb(255 255 255 / 0.85); }
+.multi-quality-btn { padding: 0 10px 0 8px; font-size: 12px; font-weight: 700; }
+.multi-quality-btn.is-open { background: rgb(255 255 255 / 0.2); }
+
+/* A shared look for the tile's sliders: a white fill up to the value. */
+.multi-tile input[type="range"] {
+  appearance: none;
+  background: linear-gradient(to right, #fff var(--fill), rgb(255 255 255 / 0.25) var(--fill));
+  border-radius: 99px;
+  cursor: pointer;
+}
+.multi-tile input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+/* Past broadcasts: where you are, and drag to move. */
+.multi-seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 0.85);
+}
+.multi-seek input { flex: 1; height: 4px; }
+
+/* Volume: the slider rises out of the speaker button on hover. */
+.multi-volume { position: relative; flex: none; }
+.multi-volume-pop {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0 10px;
+  width: 34px;
+  margin-bottom: 4px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.75);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+/* A bridge over the gap, so moving up to the slider does not close it. */
+.multi-volume-pop::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
+.multi-volume:hover .multi-volume-pop,
+.multi-volume:focus-within .multi-volume-pop { opacity: 1; pointer-events: auto; }
+/* A plain horizontal slider turned upright: the vertical writing mode drew
+   the track twice. Its box is the upright size; the input spins inside it. */
+.multi-volume-track { position: relative; width: 16px; height: 84px; }
+.multi-volume-track input {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 84px;
+  height: 4px;
+  margin: 0;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+/* Quality: a list rising out of its button. */
+.multi-quality { position: relative; flex: none; }
+.multi-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-width: 132px;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(18 18 20 / 0.96);
+  border: 1px solid var(--stroke-soft);
+  z-index: 5;
+}
+.multi-menu button {
+  padding: 7px 10px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.multi-menu button:hover { background: rgb(255 255 255 / 0.08); color: var(--text); }
+.multi-menu button.is-on { color: #fff; background: rgb(255 255 255 / 0.12); }
+
+/* Nothing added yet. */
+.multi-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  text-align: center;
+}
+.multi-empty h2 { margin: 0; font-size: 22px; color: var(--text); }
+.multi-empty p { margin: 0; max-width: 420px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.multi-empty .multi-muted { color: var(--muted); font-size: 13px; }
+.multi-picks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 640px;
+  margin-top: 8px;
+}
+.multi-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 99px;
+  background: var(--card-2);
+  border: 1px solid var(--stroke-soft);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.15s, border-color 0.15s;
+}
+.multi-pick:hover { background: var(--card); border-color: var(--accent); }
+.multi-pick img, .multi-pick .multi-tile-initial { width: 26px; height: 26px; border-radius: 99px; }
+
+.multi-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.85);
+  border: 1px solid var(--stroke-soft);
+  font-size: 13px;
+  color: var(--text);
+  z-index: 30;
+}
+
+/* The tab's grid icon. */
+.tab-grid { display: grid; place-items: center; color: var(--text-2); }
+.tab-new-multi { margin-left: 0; }

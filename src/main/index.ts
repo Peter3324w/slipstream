@@ -17,13 +17,14 @@ import type {
 import { EMOTE_PROVIDERS } from '@shared/types'
 import { parseChannelInput, parseWatchInput } from '@shared/channel'
 import { resolveChannel, resolveVod, streamlinkVersion } from './streamlink'
-import { clearVodAccess, vodRequestAllowed } from './vod-access'
+import { clearAllVodAccess, clearVodAccess, vodRequestAllowed } from './vod-access'
 import { contentSecurityPolicy, VOD_CDN } from './csp'
 import { fetchEmotes, setEmoteCacheDir } from './emotes'
 import { channelSummaries, channelVods, vodComments } from './twitch'
 import { TemporaryDvr } from './dvr'
 import { LiveArchiveBuffer } from './live-archive'
 import { addFavourite, listFavourites, removeFavourite, setFavouritesDir } from './favourites'
+import { initSupport, markWatched } from './support'
 import {
   accessToken,
   beginDeviceFlow,
@@ -60,6 +61,20 @@ async function stopDvrFor(slot: string): Promise<void> {
   if (dvrOwner !== slot) return
   dvrOwner = null
   await archiveBuffer?.stop()
+}
+
+/**
+ * The page is being replaced (a reload, or the renderer crashed): every tab it
+ * had is gone, and the new ones come back with new ids. Drop what main kept
+ * for the old ones - above all the pause recording, which no new tab could
+ * ever claim or stop.
+ */
+async function forgetAllTabs(): Promise<void> {
+  // Bumped, so any resolve still in flight for an old tab discards itself.
+  for (const [slot, version] of resolveVersion) resolveVersion.set(slot, version + 1)
+  currentLive.clear()
+  clearAllVodAccess()
+  if (dvrOwner) await stopDvrFor(dvrOwner)
 }
 
 /**
@@ -141,6 +156,10 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) void forgetAllTabs()
+  })
+  win.webContents.on('render-process-gone', () => void forgetAllTabs())
 
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL)
@@ -226,7 +245,7 @@ function registerAuthIpc(): void {
 }
 
 function registerIpc(): void {
-  ipcMain.handle('stream:resolve', async (_e, input: unknown, slotValue: unknown): Promise<ResolveResult> => {
+  const resolveStream = async (input: unknown, slotValue: unknown): Promise<ResolveResult> => {
     const slot = slotOf(slotValue)
     if (typeof input !== 'string')
       return { ok: false, reason: 'invalid_channel', message: 'Expected a channel name.' }
@@ -259,6 +278,12 @@ function registerIpc(): void {
       return result
     }
     return resolveVod(target.id, slot, () => version === resolveVersion.get(slot))
+  }
+  ipcMain.handle('stream:resolve', async (_e, input: unknown, slotValue: unknown): Promise<ResolveResult> => {
+    const result = await resolveStream(input, slotValue)
+    // Something played: a watching day, for when the support card is due.
+    if (result.ok) markWatched()
+    return result
   })
 
   ipcMain.handle('stream:release', async (_e, slotValue: unknown): Promise<void> => {
@@ -397,6 +422,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     setEmoteCacheDir(app.getPath('userData'))
     setFavouritesDir(app.getPath('userData'))
+    await initSupport(app.getPath('userData'))
 
     initAuth(
       app.getPath('userData'),

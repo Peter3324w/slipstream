@@ -45,6 +45,17 @@ const api = {
       ipcRenderer.invoke('channels:summaries', logins)
   },
 
+  /** The support card: whether it is due, and closing it (see main/support.ts). */
+  support: {
+    state: (): Promise<{ due: boolean }> => ipcRenderer.invoke('support:state'),
+    dismiss: (how?: 'contributed'): Promise<{ due: boolean }> => ipcRenderer.invoke('support:dismiss', how),
+    onState: (cb: (state: { due: boolean }) => void): (() => void) => {
+      const listener = (_e: unknown, state: { due: boolean }): void => cb(state)
+      ipcRenderer.on('support:state', listener)
+      return () => ipcRenderer.removeListener('support:state', listener)
+    }
+  },
+
   appInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),
 
   windowControls: {
@@ -80,8 +91,10 @@ const api = {
 }
 
 // The mobile bridge implements playback/chat but has no desktop window chrome.
-export type SlipstreamApi = Omit<typeof api, 'windowControls' | 'dvr'> & {
+export type SlipstreamApi = Omit<typeof api, 'windowControls' | 'dvr' | 'support'> & {
   windowControls?: typeof api.windowControls
+  /** The support card's counts; desktop only. */
+  support?: typeof api.support
   /** Temporary disk recording is available in the desktop app. */
   dvr?: DvrApi
 }
