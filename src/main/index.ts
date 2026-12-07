@@ -19,6 +19,7 @@ import { parseChannelInput, parseWatchInput } from '@shared/channel'
 import { resolveChannel, resolveVod, streamlinkVersion } from './streamlink'
 import { clearAllVodAccess, clearVodAccess, vodRequestAllowed } from './vod-access'
 import { contentSecurityPolicy, VOD_CDN } from './csp'
+import { APP_ORIGIN, APP_URL, registerAppScheme, serveApp } from './app-protocol'
 import { fetchEmotes, setEmoteCacheDir } from './emotes'
 import { channelSummaries, channelVods, vodComments } from './twitch'
 import { TemporaryDvr } from './dvr'
@@ -98,6 +99,8 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
  */
 // Only on request: an open port lets any local program run code in the window
 // and read the Twitch login. Never in a packaged build.
+registerAppScheme()
+
 const debugPort = process.env.SLIPSTREAM_DEBUG_PORT?.trim()
 if (!app.isPackaged && debugPort && /^\d{2,5}$/.test(debugPort)) {
   app.commandLine.appendSwitch('remote-debugging-port', debugPort)
@@ -168,7 +171,8 @@ function createWindow(): BrowserWindow {
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL)
   } else {
-    win.loadFile(join(__dirname_, '../renderer/index.html'))
+    // Its own scheme, not file:// - see app-protocol.ts.
+    win.loadURL(APP_URL)
   }
   return win
 }
@@ -223,6 +227,26 @@ function applyResponseHeaders(): void {
 function guardVodCdn(): void {
   session.defaultSession.webRequest.onBeforeRequest({ urls: [`${VOD_CDN}/*`] }, (details, callback) =>
     callback({ cancel: !vodRequestAllowed(details.url) })
+  )
+}
+
+/**
+ * Twitch's video servers refuse (403) any request whose Origin is not a web
+ * page's: "app://slipstream" and "null" both fail, no Origin at all passes. They
+ * answer every request with Access-Control-Allow-Origin: *, so dropping our
+ * Origin costs nothing and the page still reads the answer. Only for the video
+ * hosts, and only our own Origin.
+ */
+function dropAppOrigin(): void {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://*.ttvnw.net/*', `${VOD_CDN}/*`] },
+    (details, callback) => {
+      const headers = { ...details.requestHeaders }
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === 'origin' && (headers[key] === APP_ORIGIN || headers[key] === 'null')) delete headers[key]
+      }
+      callback({ requestHeaders: headers })
+    }
   )
 }
 
@@ -436,6 +460,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
+    serveApp(join(__dirname_, '../renderer'), () => contentSecurityPolicy(recorder?.origin))
     recorder = new TemporaryDvr(join(app.getPath('userData'), 'temporary-recording'), {
       resolveMaster: async () => {
         if (!archiveBuffer) throw new Error('Archive buffer is unavailable')
@@ -469,6 +494,7 @@ if (!app.requestSingleInstanceLock()) {
 
     denyPermissions()
     applyResponseHeaders()
+    dropAppOrigin()
     guardVodCdn()
     registerIpc()
     registerAuthIpc()

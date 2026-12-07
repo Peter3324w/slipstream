@@ -35,8 +35,9 @@ nsis:
 # for another program to start Slipstream.exe and read the Twitch login out of
 # it. On: the app loads only from its own app.asar, which is checked against a
 # hash baked into the exe, so a swapped or edited bundle refuses to start.
-# grantFileProtocolExtraPrivileges stays on until the window is served from its
-# own protocol instead of file:// - without it the page's module scripts do not load.
+# Off: file:// pages' extra privileges. The window is served from app://
+# (src/main/app-protocol.ts), so nothing needs them, and the page cannot read
+# files on the disk.
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
@@ -44,3 +45,4 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
   enableCookieEncryption: true
+  grantFileProtocolExtraPrivileges: false
