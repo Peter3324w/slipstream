@@ -220,3 +220,17 @@
 /* The theatre button is filled while theatre mode is on. */
 .ctl-theatre.is-on,
 .ctl-theatre.is-on:hover { background: #fff; color: #000; }
+
+/* While a stream plays (not in theatre, not on a channel page), the side
+   columns end where the player's info card ends instead of running to the
+   window's bottom. The content row sizes to the stage; height 0 keeps the
+   long favourites and chat lists from growing it, and min-height 100% then
+   stretches each column to the row, so all three line up. */
+.app.has-tabs:not(.is-browsing):not(.is-theatre):has(> .stage.is-desktop:not(.no-video)) {
+  grid-template-rows: 40px 48px auto;
+  align-content: start;
+}
+.app.has-tabs:not(.is-browsing):not(.is-theatre):has(> .stage.is-desktop:not(.no-video)) > :is(.rail, .chat) {
+  height: 0;
+  min-height: 100%;
+}
