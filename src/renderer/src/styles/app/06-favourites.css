@@ -191,3 +191,23 @@
   font-size: inherit;
 }
 .linkish:hover { color: var(--text); }
+
+/* "Following": live channels the signed-in account follows, under the
+   favourites. Its + adds one to the favourites, so it reads as add, not remove. */
+.rail-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 8px 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--stroke-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.app.rail-collapsed .rail-section { margin: 8px 10px 2px; padding-top: 0; }
+.rail-keep { font-size: 14px; }
+.rail-keep:hover { background: rgb(var(--accent-rgb) / 0.2); color: var(--accent); }

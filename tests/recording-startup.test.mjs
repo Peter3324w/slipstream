@@ -24,8 +24,9 @@ async function launch(t, cleanupFails = false, storageAvailable = false) {
   }
   context.electron = {
     app, BrowserWindow: Window, Menu: { setApplicationMenu() {} }, shell: {}, safeStorage: {},
+    protocol: { registerSchemesAsPrivileged() {}, handle() {} },
     ipcMain: { handle: (name, fn) => context.handlers.set(name, fn) },
-    session: { defaultSession: { webRequest: { onHeadersReceived() {}, onBeforeRequest() {} } } }
+    session: { defaultSession: { webRequest: { onHeadersReceived() {}, onBeforeRequest() {}, onBeforeSendHeaders() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDevicePermissionHandler() {}, setDisplayMediaRequestHandler() {} } }
   }
   context.Recorder = class {
     origin = ''
@@ -44,9 +45,9 @@ async function launch(t, cleanupFails = false, storageAvailable = false) {
     plugins: [{ name: 'startup-boundaries', setup(b) {
       b.onResolve({ filter: /^(electron|\.\/dvr|\.\/auth|\.\/streamlink)$/ }, ({path}) => ({ path, namespace: 'startup' }))
       b.onLoad({ filter: /.*/, namespace: 'startup' }, ({path}) => ({ contents: path === 'electron'
-        ? `const e=globalThis.__recordingStartupTest.electron; export const {app,BrowserWindow,Menu,shell,safeStorage,ipcMain,session}=e`
+        ? `const e=globalThis.__recordingStartupTest.electron; export const {app,BrowserWindow,Menu,shell,safeStorage,ipcMain,session,protocol}=e`
         : path === './dvr' ? 'export const TemporaryDvr=globalThis.__recordingStartupTest.Recorder'
-        : path === './auth' ? 'export const accessToken=()=>null,beginDeviceFlow=()=>null,cancelDeviceFlow=()=>null,initAuth=()=>{},loadClientId=async()=>{},restoreSession=async()=>{},setClientId=()=>null,signOut=()=>null,status=()=>null'
+        : path === './auth' ? 'export const accessToken=()=>null,beginDeviceFlow=()=>null,cancelDeviceFlow=()=>null,followedLive=async()=>null,initAuth=()=>{},loadClientId=async()=>{},restoreSession=async()=>{},setClientId=()=>null,signOut=()=>null,status=()=>null'
         : `export const resolveChannel=async()=>({ok:true,stream:{kind:'live',channel:{id:'live-123'},masterPlaylist:'#EXTM3U'}}),resolveVod=async()=>({ok:true,stream:{kind:'vod',masterPlaylist:'#EXTM3U'}}),streamlinkVersion=async()=>null` }))
     } }]
   })

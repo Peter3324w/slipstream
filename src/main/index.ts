@@ -19,6 +19,7 @@ import { parseChannelInput, parseWatchInput } from '@shared/channel'
 import { resolveChannel, resolveVod, streamlinkVersion } from './streamlink'
 import { clearAllVodAccess, clearVodAccess, vodRequestAllowed } from './vod-access'
 import { contentSecurityPolicy, VOD_CDN } from './csp'
+import { APP_ORIGIN, APP_URL, registerAppScheme, serveApp } from './app-protocol'
 import { fetchEmotes, setEmoteCacheDir } from './emotes'
 import { channelSummaries, channelVods, vodComments } from './twitch'
 import { TemporaryDvr } from './dvr'
@@ -29,6 +30,7 @@ import {
   accessToken,
   beginDeviceFlow,
   cancelDeviceFlow,
+  followedLive,
   initAuth,
   loadClientId,
   restoreSession,
@@ -95,8 +97,13 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
  * the preload bridge. If the port is taken the devtools server simply does not
  * start; it is a convenience, so it must never stop the app launching.
  */
-if (!app.isPackaged) {
-  app.commandLine.appendSwitch('remote-debugging-port', process.env.SLIPSTREAM_DEBUG_PORT ?? '9222')
+registerAppScheme()
+
+// Only on request: an open port lets any local program run code in the window
+// and read the Twitch login. Never in a packaged build.
+const debugPort = process.env.SLIPSTREAM_DEBUG_PORT?.trim()
+if (!app.isPackaged && debugPort && /^\d{2,5}$/.test(debugPort)) {
+  app.commandLine.appendSwitch('remote-debugging-port', debugPort)
 }
 
 const WINDOW_BACKGROUND = '#0B0B0F'
@@ -164,7 +171,8 @@ function createWindow(): BrowserWindow {
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL)
   } else {
-    win.loadFile(join(__dirname_, '../renderer/index.html'))
+    // Its own scheme, not file:// - see app-protocol.ts.
+    win.loadURL(APP_URL)
   }
   return win
 }
@@ -175,6 +183,23 @@ function createWindow(): BrowserWindow {
  * Registered in dev as well as in a build, because the CORS grant below is what
  * makes a VOD playable and dev is where it gets tested.
  */
+/**
+ * What a page may ask the browser for. Slipstream needs fullscreen (the
+ * player, multi-view tiles) and writing to the clipboard (copying the sign-in
+ * code); nothing else - no camera, microphone, location, notifications, screen
+ * capture, USB, serial, MIDI or HID. Electron grants requests it is not told
+ * about, so everything else is refused here, for every page in the window.
+ */
+const ALLOWED_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write'])
+
+function denyPermissions(): void {
+  const s = session.defaultSession
+  s.setPermissionRequestHandler((_contents, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)))
+  s.setPermissionCheckHandler((_contents, permission) => ALLOWED_PERMISSIONS.has(permission))
+  s.setDevicePermissionHandler(() => false)
+  s.setDisplayMediaRequestHandler((_request, callback) => callback({}))
+}
+
 function applyResponseHeaders(): void {
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     const headers = { ...details.responseHeaders }
@@ -202,6 +227,26 @@ function applyResponseHeaders(): void {
 function guardVodCdn(): void {
   session.defaultSession.webRequest.onBeforeRequest({ urls: [`${VOD_CDN}/*`] }, (details, callback) =>
     callback({ cancel: !vodRequestAllowed(details.url) })
+  )
+}
+
+/**
+ * Twitch's video servers refuse (403) any request whose Origin is not a web
+ * page's: "app://slipstream" and "null" both fail, no Origin at all passes. They
+ * answer every request with Access-Control-Allow-Origin: *, so dropping our
+ * Origin costs nothing and the page still reads the answer. Only for the video
+ * hosts, and only our own Origin.
+ */
+function dropAppOrigin(): void {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://*.ttvnw.net/*', `${VOD_CDN}/*`] },
+    (details, callback) => {
+      const headers = { ...details.requestHeaders }
+      for (const key of Object.keys(headers)) {
+        if (key.toLowerCase() === 'origin' && (headers[key] === APP_ORIGIN || headers[key] === 'null')) delete headers[key]
+      }
+      callback({ requestHeaders: headers })
+    }
   )
 }
 
@@ -242,6 +287,13 @@ function registerAuthIpc(): void {
    * itself into main would remove the crossing entirely; noted, not done.
    */
   ipcMain.handle('auth:chatCredentials', () => accessToken())
+
+  /** Followed channels live now, as the favourites' summaries; null signed out. */
+  ipcMain.handle('follows:live', async (): Promise<ChannelSummary[] | null> => {
+    const logins = await followedLive().catch(() => null)
+    if (!logins) return null
+    return logins.length ? channelSummaries(logins) : []
+  })
 }
 
 function registerIpc(): void {
@@ -333,7 +385,8 @@ function registerIpc(): void {
     'emotes:fetch',
     async (_e, channel: unknown, providers: unknown): Promise<EmoteSet> => {
       const empty: EmoteSet = { emotes: {}, counts: { '7tv': 0, bttv: 0, ffz: 0 }, errors: [] }
-      if (typeof channel !== 'string') return { ...empty, errors: ['bad channel'] }
+      const login = typeof channel === 'string' ? parseChannelInput(channel) : null
+      if (!login) return { ...empty, errors: ['bad channel'] }
 
       // Never trust the renderer's list; take only names we know.
       const wanted = Array.isArray(providers)
@@ -342,7 +395,7 @@ function registerIpc(): void {
       if (!wanted.length) return empty
 
       try {
-        return await fetchEmotes(channel, wanted as EmoteProvider[])
+        return await fetchEmotes(login, wanted as EmoteProvider[])
       } catch (err) {
         // Emotes are a nicety; chat must keep working without them.
         return { ...empty, errors: [(err as Error).message] }
@@ -407,6 +460,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
+    serveApp(join(__dirname_, '../renderer'), () => contentSecurityPolicy(recorder?.origin))
     recorder = new TemporaryDvr(join(app.getPath('userData'), 'temporary-recording'), {
       resolveMaster: async () => {
         if (!archiveBuffer) throw new Error('Archive buffer is unavailable')
@@ -438,7 +492,9 @@ if (!app.requestSingleInstanceLock()) {
     await loadClientId()
     await restoreSession()
 
+    denyPermissions()
     applyResponseHeaders()
+    dropAppOrigin()
     guardVodCdn()
     registerIpc()
     registerAuthIpc()

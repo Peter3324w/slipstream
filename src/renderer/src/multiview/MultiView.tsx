@@ -9,6 +9,7 @@ import { HELP_ME_URL, openLink } from '../onboarding/links'
 import { readFlag, writeFlag } from '../lib/appHelpers'
 import { RAIL_COLLAPSED_KEY, RAIL_KEY } from '../lib/layout'
 import { useFavourites } from '../lib/useFavourites'
+import { useFollowing } from '../lib/useFollowing'
 import { useSyncedState } from '../lib/useSyncedState'
 import { MultiTile, type TileState } from './MultiTile'
 
@@ -61,6 +62,7 @@ export function MultiView({ slot, tabBar, tabMuted, active, onInfo, onOpenInNewT
   const [notice, setNotice] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const { favourites, rows, mutateFavourites } = useFavourites()
+  const following = useFollowing()
   const [railVisible, setRailVisible] = useSyncedState(RAIL_KEY, () => localStorage.getItem(RAIL_KEY) !== '0')
   const [railCollapsed, setRailCollapsed] = useSyncedState(RAIL_COLLAPSED_KEY, () => readFlag(RAIL_COLLAPSED_KEY))
   const startVolume = Number(localStorage.getItem('slipstream.volume') ?? 0.6)
@@ -165,6 +167,7 @@ export function MultiView({ slot, tabBar, tabMuted, active, onInfo, onOpenInNewT
 
       <Favourites
         channels={rows}
+        following={following}
         current={null}
         collapsed={railCollapsed}
         onToggleCollapsed={() => setRailCollapsed((v) => {

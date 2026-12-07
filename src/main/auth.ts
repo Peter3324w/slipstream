@@ -90,10 +90,14 @@ const push = (): void => broadcast(status())
 // ------------------------------------------------------------- client id
 
 /**
- * Never committed. Twitch calls this a public client id and it is not a secret,
- * but it identifies one person's registered application, and this is a public
- * repo — so it lives in the OS user data directory or an env var, never here.
+ * Slipstream's own registration on dev.twitch.tv (a Public client, for the
+ * device flow). A client id is not a secret - it names the app on Twitch's
+ * consent screen, and every Twitch client ships one - so it is built in, and
+ * nobody has to register an app of their own to sign in. A saved id (the
+ * sign-in sheet) or SLIPSTREAM_TWITCH_CLIENT_ID still overrides it.
  */
+export const BUILT_IN_CLIENT_ID = 'ci9kltt0igjcjf4ks1l9npmupyw15l'
+
 export async function loadClientId(): Promise<void> {
   const fromEnv = process.env.SLIPSTREAM_TWITCH_CLIENT_ID?.trim()
   if (fromEnv) {
@@ -101,15 +105,21 @@ export async function loadClientId(): Promise<void> {
     return
   }
   try {
-    clientId = (await readFile(clientIdPath(), 'utf8')).trim() || null
+    clientId = (await readFile(clientIdPath(), 'utf8')).trim() || BUILT_IN_CLIENT_ID
   } catch {
-    clientId = null
+    clientId = BUILT_IN_CLIENT_ID
   }
 }
 
 export async function setClientId(value: string): Promise<AuthStatus> {
   const trimmed = value.trim()
-  if (!trimmed) return status()
+  // Twitch client ids are lowercase letters and digits; anything else would
+  // only break every request that carries it.
+  if (!/^[a-z0-9]{1,64}$/.test(trimmed)) {
+    lastError = 'That is not a Twitch Client ID: it is letters and numbers only.'
+    push()
+    return status()
+  }
   await mkdir(dirname(clientIdPath()), { recursive: true })
   await writeFile(clientIdPath(), trimmed, 'utf8')
   clientId = trimmed
@@ -332,6 +342,35 @@ export async function refresh(): Promise<boolean> {
     push()
     return false
   }
+}
+
+/**
+ * Logins of the channels the signed-in account follows that are live now,
+ * biggest audience first (Helix's own order). One request covers up to 100;
+ * a few pages at most, so a long follow list costs a few calls a minute, not
+ * one per channel. Null when signed out or without the follows permission.
+ */
+export async function followedLive(): Promise<string[] | null> {
+  const auth = await accessToken()
+  if (!auth || !tokens?.scopes.includes('user:read:follows')) return null
+  const logins: string[] = []
+  let cursor: string | null = null
+  for (let page = 0; page < 5; page++) {
+    const url = new URL('https://api.twitch.tv/helix/streams/followed')
+    url.searchParams.set('user_id', tokens.user.id)
+    url.searchParams.set('first', '100')
+    if (cursor) url.searchParams.set('after', cursor)
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${auth.token}`, 'Client-Id': clientId ?? '' },
+      signal: AbortSignal.timeout(15_000)
+    })
+    if (!res.ok) return page ? logins : null
+    const body = (await res.json()) as { data?: { user_login?: string }[]; pagination?: { cursor?: string } }
+    for (const s of body.data ?? []) if (s.user_login) logins.push(s.user_login.toLowerCase())
+    cursor = body.pagination?.cursor ?? null
+    if (!cursor) break
+  }
+  return logins
 }
 
 /** The token the IRC connection needs, refreshed if it is about to lapse. */

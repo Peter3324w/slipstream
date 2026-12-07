@@ -6,14 +6,14 @@ interface Props {
   onPick: (id: string) => void
 }
 
-function length(seconds: number): string {
+export function length(seconds: number): string {
   const h = Math.floor(seconds / 3600)
   const m = Math.floor((seconds % 3600) / 60)
   const s = String(Math.floor(seconds % 60)).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
-function ago(ms: number): string {
+export function ago(ms: number): string {
   if (!ms) return ''
   const hours = (Date.now() - ms) / 3_600_000
   if (hours < 1) return 'just now'

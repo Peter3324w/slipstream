@@ -155,7 +155,10 @@ export class ChatList {
 
     let run = ''
     for (const token of text.split(/(\s+)/)) {
-      const emote = token ? table[token] : undefined
+      // Own keys only: the table is a plain object, so a chatter typing
+      // "constructor" or "toString" would otherwise find Object's built-ins,
+      // and drawing that throws and drops the whole batch of messages.
+      const emote = token && Object.hasOwn(table, token) ? table[token] : undefined
       if (emote) {
         if (run) {
           parent.append(run)

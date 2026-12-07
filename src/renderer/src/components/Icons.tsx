@@ -111,6 +111,13 @@ export const Feedback = ({ size = 16 }: P): React.JSX.Element => (
   </svg>
 )
 
+/** A door with an arrow leaving it: sign out. */
+export const SignOut = ({ size = 16 }: P): React.JSX.Element => (
+  <svg {...base(size)}>
+    <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" />
+  </svg>
+)
+
 export const Close = ({ size = 16 }: P): React.JSX.Element => (
   <svg {...base(size)}>
     <path d="M6 6l12 12M18 6 6 18" />

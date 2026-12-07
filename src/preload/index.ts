@@ -45,6 +45,11 @@ const api = {
       ipcRenderer.invoke('channels:summaries', logins)
   },
 
+  /** Live channels the signed-in account follows; null when signed out. Desktop only. */
+  follows: {
+    live: (): Promise<ChannelSummary[] | null> => ipcRenderer.invoke('follows:live')
+  },
+
   /** The support card: whether it is due, and closing it (see main/support.ts). */
   support: {
     state: (): Promise<{ due: boolean }> => ipcRenderer.invoke('support:state'),
@@ -91,7 +96,8 @@ const api = {
 }
 
 // The mobile bridge implements playback/chat but has no desktop window chrome.
-export type SlipstreamApi = Omit<typeof api, 'windowControls' | 'dvr' | 'support'> & {
+export type SlipstreamApi = Omit<typeof api, 'windowControls' | 'dvr' | 'support' | 'follows'> & {
+  follows?: typeof api.follows
   windowControls?: typeof api.windowControls
   /** The support card's counts; desktop only. */
   support?: typeof api.support

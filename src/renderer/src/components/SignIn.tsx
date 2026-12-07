@@ -98,9 +98,17 @@ export function SignIn(props: Props): React.JSX.Element {
             <h2>Sign in to Twitch</h2>
             <p>
               Opens Twitch in your browser to approve a code. Slipstream never sees your password.
-              Signing in enables sending chat messages and reading who you follow.
+              Signing in lets you send chat messages, and shows the channels you follow that are
+              live in the favourites column.
             </p>
             {status.message && <p className="warn">{status.message}</p>}
+            <p className="fine">
+              No Twitch account yet?{' '}
+              <button className="linkish" onClick={() => window.open('https://www.twitch.tv/signup', '_blank', 'noopener')}>
+                Create one on Twitch
+              </button>
+              , then come back and sign in.
+            </p>
             <div className="row">
               <button className="btn btn-primary" onClick={props.onBegin}>
                 Sign in with Twitch
