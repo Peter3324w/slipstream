@@ -46,7 +46,7 @@ async function launch(t, cleanupFails = false, storageAvailable = false) {
       b.onLoad({ filter: /.*/, namespace: 'startup' }, ({path}) => ({ contents: path === 'electron'
         ? `const e=globalThis.__recordingStartupTest.electron; export const {app,BrowserWindow,Menu,shell,safeStorage,ipcMain,session}=e`
         : path === './dvr' ? 'export const TemporaryDvr=globalThis.__recordingStartupTest.Recorder'
-        : path === './auth' ? 'export const accessToken=()=>null,beginDeviceFlow=()=>null,cancelDeviceFlow=()=>null,initAuth=()=>{},loadClientId=async()=>{},restoreSession=async()=>{},setClientId=()=>null,signOut=()=>null,status=()=>null'
+        : path === './auth' ? 'export const accessToken=()=>null,beginDeviceFlow=()=>null,cancelDeviceFlow=()=>null,followedLive=async()=>null,initAuth=()=>{},loadClientId=async()=>{},restoreSession=async()=>{},setClientId=()=>null,signOut=()=>null,status=()=>null'
         : `export const resolveChannel=async()=>({ok:true,stream:{kind:'live',channel:{id:'live-123'},masterPlaylist:'#EXTM3U'}}),resolveVod=async()=>({ok:true,stream:{kind:'vod',masterPlaylist:'#EXTM3U'}}),streamlinkVersion=async()=>null` }))
     } }]
   })
