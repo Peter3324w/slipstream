@@ -65,6 +65,8 @@ export function StageVods({ login, exclude, stageRef, onPick }: Props): React.JS
           <button key={v.id} className="stage-vod" onClick={() => onPick(v.id)} disabled={v.restricted}
             title={v.restricted ? `${v.title} - subscribers only` : v.title}>
             <span className="stage-vod-thumb">
+              {/* Twitch has no picture for a broadcast still being recorded. */}
+              <span className="stage-vod-fallback" aria-hidden="true">▶</span>
               {v.thumbnail && <img src={v.thumbnail} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
               <span className="stage-vod-len">{length(v.length)}</span>
             </span>
