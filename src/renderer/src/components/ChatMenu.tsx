@@ -132,12 +132,6 @@ export function ChatMenu(props: Props): React.JSX.Element {
             <span>{props.accountLabel}</span>
           </button>
         )}
-        {props.onSignOut && (
-          <button className="chat-option" onClick={() => action(props.onSignOut ?? (() => undefined))}>
-            <span className="chat-option-icon" aria-hidden="true"><SignOut size={16} /></span>
-            <span>Sign out</span>
-          </button>
-        )}
         <button className="chat-option" role="switch" aria-label="Memory readout" aria-checked={props.hudVisible} onClick={props.onHud}>
           <span className="chat-option-icon" aria-hidden="true"><Gauge /></span>
           <span>Memory readout</span><span className="chat-option-state">{props.hudVisible ? 'On' : 'Off'}</span>
@@ -161,6 +155,15 @@ export function ChatMenu(props: Props): React.JSX.Element {
           <span className="chat-option-icon" aria-hidden="true"><Help /></span>
           <span>Help, on Peter’s Cave</span>
         </button>
+        {props.onSignOut && (
+          <>
+            <div className="chat-options-separator" />
+            <button className="chat-option" onClick={() => action(props.onSignOut ?? (() => undefined))}>
+              <span className="chat-option-icon" aria-hidden="true"><SignOut size={16} /></span>
+              <span>Sign out</span>
+            </button>
+          </>
+        )}
       </div>
     </div>
   )
