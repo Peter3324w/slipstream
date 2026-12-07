@@ -29,3 +29,18 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Slipstream
+
+# Electron's built-in switches, flipped at package time. Off: running the app
+# as plain Node (ELECTRON_RUN_AS_NODE), NODE_OPTIONS, and --inspect, each a way
+# for another program to start Slipstream.exe and read the Twitch login out of
+# it. On: the app loads only from its own app.asar, which is checked against a
+# hash baked into the exe, so a swapped or edited bundle refuses to start.
+# grantFileProtocolExtraPrivileges stays on until the window is served from its
+# own protocol instead of file:// - without it the page's module scripts do not load.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true

@@ -32,8 +32,10 @@ async function cached(key: string, load: () => Promise<Emote[]>): Promise<Emote[
   if (cacheRoot) {
     try {
       const raw = await readFile(join(cacheDir(), `${key}.json`), 'utf8')
-      const parsed = JSON.parse(raw) as { v?: number; at: number; emotes: Emote[] }
-      if (parsed.v === CACHE_SCHEMA && Date.now() - parsed.at <= CACHE_TTL_MS) return parsed.emotes
+      const parsed = JSON.parse(raw) as { v?: number; at: number; emotes: unknown }
+      if (parsed.v === CACHE_SCHEMA && Date.now() - parsed.at <= CACHE_TTL_MS && Array.isArray(parsed.emotes)) {
+        return parsed.emotes.filter(isEmote)
+      }
     } catch {
       // miss
     }
@@ -55,13 +57,46 @@ async function cached(key: string, load: () => Promise<Emote[]>): Promise<Emote[
   return emotes
 }
 
+/** A cached or fetched entry the renderer can draw; anything else is dropped. */
+function isEmote(e: unknown): e is Emote {
+  if (!e || typeof e !== 'object') return false
+  const o = e as Record<string, unknown>
+  return typeof o.name === 'string' && o.name.length <= 100 &&
+    (o.provider === '7tv' || o.provider === 'bttv' || o.provider === 'ffz') &&
+    typeof o.url === 'string' && /^https:\/\//.test(o.url) &&
+    (o.altUrl === undefined || (typeof o.altUrl === 'string' && /^https:\/\//.test(o.altUrl)))
+}
+
+/**
+ * The biggest real index (a busy channel's 7TV set) is about 2.4MB. Ten times
+ * that is the ceiling: a provider sending more is broken or hostile, and would
+ * otherwise be read into memory whole.
+ */
+const MAX_JSON_BYTES = 24 * 1024 * 1024
+
 async function json<T>(url: string): Promise<T> {
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Slipstream' },
     signal: AbortSignal.timeout(20_000)
   })
   if (!res.ok) throw new Error(`${res.status}`)
-  return (await res.json()) as T
+  const declared = Number(res.headers.get('content-length') ?? 0)
+  if (declared > MAX_JSON_BYTES) throw new Error('response too large')
+  const reader = res.body?.getReader()
+  if (!reader) throw new Error('empty response')
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > MAX_JSON_BYTES) {
+      await reader.cancel()
+      throw new Error('response too large')
+    }
+    parts.push(value)
+  }
+  return JSON.parse(Buffer.concat(parts).toString('utf8')) as T
 }
 
 // ------------------------------------------------------------------- 7TV
@@ -175,8 +210,10 @@ function fromFfz(sets: Record<string, FfzSet>, only?: number[]): Emote[] {
 
 async function providerEmotes(
   provider: EmoteProvider,
-  userId: string | null
+  rawUserId: string | null
 ): Promise<{ globals: Emote[]; channel: Emote[] }> {
+  // Goes into cache file names and provider URLs: Twitch ids are digits.
+  const userId = rawUserId && /^\d{1,20}$/.test(rawUserId) ? rawUserId : null
   switch (provider) {
     case '7tv': {
       const globals = await cached('7tv-global', async () =>

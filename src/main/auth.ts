@@ -113,7 +113,13 @@ export async function loadClientId(): Promise<void> {
 
 export async function setClientId(value: string): Promise<AuthStatus> {
   const trimmed = value.trim()
-  if (!trimmed) return status()
+  // Twitch client ids are lowercase letters and digits; anything else would
+  // only break every request that carries it.
+  if (!/^[a-z0-9]{1,64}$/.test(trimmed)) {
+    lastError = 'That is not a Twitch Client ID: it is letters and numbers only.'
+    push()
+    return status()
+  }
   await mkdir(dirname(clientIdPath()), { recursive: true })
   await writeFile(clientIdPath(), trimmed, 'utf8')
   clientId = trimmed
