@@ -18,6 +18,7 @@ import { ChatSync } from './chat/sync'
 import { VodChat, type VodChatState } from './chat/vodChat'
 import { EmoteTraffic } from './chat/emotes'
 import { ChatPane } from './components/ChatPane'
+import { StageVods } from './components/StageVods'
 import { Controls } from './components/Controls'
 import { StopConfirmation } from './components/StopConfirmation'
 import { MemoryHud } from './components/MemoryHud'
@@ -1095,6 +1096,11 @@ export default function App({
           onConfirm={stop}
         />
       </main>
+
+      {desktop && !inTheatre && !profileLogin && stream && (
+        <StageVods login={stream.channel.login} exclude={stream.video?.id} stageRef={stageRef}
+          onPick={(id) => void start(`videos/${id}`)} />
+      )}
 
       <ChatPane
         menu={tabBar ? null : menu}
