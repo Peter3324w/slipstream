@@ -266,7 +266,8 @@
   border-radius: 8px;
   background: var(--card-2);
 }
-.stage-vod-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stage-vod-thumb img { position: relative; width: 100%; height: 100%; object-fit: cover; display: block; }
+.stage-vod-fallback { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; color: var(--muted); }
 .stage-vod-len {
   position: absolute;
   right: 4px;
