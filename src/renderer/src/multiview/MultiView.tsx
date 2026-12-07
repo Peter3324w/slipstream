@@ -39,6 +39,8 @@ interface Props {
   slot: string
   tabBar: ReactNode
   tabMuted: boolean
+  /** In front: the window title is this tab's. */
+  active: boolean
   onInfo: (info: TabInfo) => void
   onOpenInNewTab: (login: string) => void
 }
@@ -51,7 +53,7 @@ function gridFor(count: number): { columns: number; rows: number } {
 
 let tileCounter = 0
 
-export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Props): React.JSX.Element {
+export function MultiView({ slot, tabBar, tabMuted, active, onInfo, onOpenInNewTab }: Props): React.JSX.Element {
   const [tiles, setTiles] = useState<Tile[]>([])
   const [sound, setSound] = useState<Record<string, Sound>>({})
   const [states, setStates] = useState<Record<string, TileState>>({})
@@ -120,6 +122,10 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
       multi: true
     })
   }, [tiles.length, states])
+
+  useEffect(() => {
+    if (active) document.title = tiles.length ? `Multi-view (${tiles.length}) - Slipstream` : 'Multi-view - Slipstream'
+  }, [active, tiles.length])
 
   const toggleRail = (): void => setRailVisible((visible) => {
     localStorage.setItem(RAIL_KEY, visible ? '0' : '1')

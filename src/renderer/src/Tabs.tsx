@@ -192,6 +192,7 @@ export function Tabs(): React.JSX.Element {
               slot={tab.id}
               tabBar={bar}
               tabMuted={!!muted[tab.id]}
+              active={tab.id === activeId}
               onInfo={(next) => setInfo((all) => ({ ...all, [tab.id]: next }))}
               onOpenInNewTab={open}
             />

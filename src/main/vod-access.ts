@@ -64,6 +64,11 @@ export function onVodCdn(url: string): boolean {
 }
 
 /** Called when a tab's playback stops, so its grant does not outlive what needed it. */
+/** Every tab's grants: the page reloaded, so none of those tabs exist now. */
+export function clearAllVodAccess(): void {
+  grants.clear()
+}
+
 export function clearVodAccess(slot = 'main'): void {
   grants.delete(slot)
 }

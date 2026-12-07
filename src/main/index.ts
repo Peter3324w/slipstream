@@ -17,7 +17,7 @@ import type {
 import { EMOTE_PROVIDERS } from '@shared/types'
 import { parseChannelInput, parseWatchInput } from '@shared/channel'
 import { resolveChannel, resolveVod, streamlinkVersion } from './streamlink'
-import { clearVodAccess, vodRequestAllowed } from './vod-access'
+import { clearAllVodAccess, clearVodAccess, vodRequestAllowed } from './vod-access'
 import { contentSecurityPolicy, VOD_CDN } from './csp'
 import { fetchEmotes, setEmoteCacheDir } from './emotes'
 import { channelSummaries, channelVods, vodComments } from './twitch'
@@ -61,6 +61,20 @@ async function stopDvrFor(slot: string): Promise<void> {
   if (dvrOwner !== slot) return
   dvrOwner = null
   await archiveBuffer?.stop()
+}
+
+/**
+ * The page is being replaced (a reload, or the renderer crashed): every tab it
+ * had is gone, and the new ones come back with new ids. Drop what main kept
+ * for the old ones - above all the pause recording, which no new tab could
+ * ever claim or stop.
+ */
+async function forgetAllTabs(): Promise<void> {
+  // Bumped, so any resolve still in flight for an old tab discards itself.
+  for (const [slot, version] of resolveVersion) resolveVersion.set(slot, version + 1)
+  currentLive.clear()
+  clearAllVodAccess()
+  if (dvrOwner) await stopDvrFor(dvrOwner)
 }
 
 /**
@@ -142,6 +156,10 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
+  win.webContents.on('did-start-navigation', (details) => {
+    if (details.isMainFrame && !details.isSameDocument) void forgetAllTabs()
+  })
+  win.webContents.on('render-process-gone', () => void forgetAllTabs())
 
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL)
