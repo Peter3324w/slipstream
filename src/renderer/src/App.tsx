@@ -36,6 +36,7 @@ import { HELP_ME_URL, HELP_URL, openLink } from './onboarding/links'
 import { startTour } from './onboarding/Onboarding'
 import { StreamInfo } from './components/StreamInfo'
 import { useFavourites } from './lib/useFavourites'
+import { useFollowing } from './lib/useFollowing'
 import { useShortcuts } from './lib/useShortcuts'
 
 type Phase =
@@ -143,6 +144,7 @@ export default function App({
   const [chatState, setChatState] = useState<ChatState>('idle')
   const [showJump, setShowJump] = useState(false)
   const { favourites, rows, mutateFavourites, setSavedFavourites: updateProfileFavourites } = useFavourites()
+  const following = useFollowing()
   // Panel layout is the window's, not the tab's: the same in every tab.
   const [theatre, setTheatre] = useSyncedState(THEATRE_KEY, () => readFlag(THEATRE_KEY))
   const [railVisible, setRailVisible] = useSyncedState(RAIL_KEY, () => localStorage.getItem(RAIL_KEY) !== '0')
@@ -1015,6 +1017,7 @@ export default function App({
 
       <Favourites
         channels={rows}
+        following={following}
         current={channel}
         collapsed={railCollapsed}
         onToggleCollapsed={toggleRailCollapsed}

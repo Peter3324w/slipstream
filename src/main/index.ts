@@ -29,6 +29,7 @@ import {
   accessToken,
   beginDeviceFlow,
   cancelDeviceFlow,
+  followedLive,
   initAuth,
   loadClientId,
   restoreSession,
@@ -242,6 +243,13 @@ function registerAuthIpc(): void {
    * itself into main would remove the crossing entirely; noted, not done.
    */
   ipcMain.handle('auth:chatCredentials', () => accessToken())
+
+  /** Followed channels live now, as the favourites' summaries; null signed out. */
+  ipcMain.handle('follows:live', async (): Promise<ChannelSummary[] | null> => {
+    const logins = await followedLive().catch(() => null)
+    if (!logins) return null
+    return logins.length ? channelSummaries(logins) : []
+  })
 }
 
 function registerIpc(): void {

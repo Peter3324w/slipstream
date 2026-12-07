@@ -14,6 +14,8 @@ interface Props {
   /** Collapsed keeps the list on screen as avatars and status dots only. */
   collapsed: boolean
   onToggleCollapsed: () => void
+  /** Live channels the signed-in account follows (main/auth.ts followedLive). */
+  following?: ChannelSummary[]
 }
 
 type Status = 'live' | 'offline' | 'missing' | 'unknown'
@@ -57,10 +59,69 @@ function order(channels: ChannelSummary[]): ChannelSummary[] {
   })
 }
 
+interface RowProps extends Pick<Props, 'current' | 'collapsed' | 'onPick' | 'onPickNewTab'> {
+  c: ChannelSummary
+  /** The button at the row's end: remove (a favourite) or add (a followed channel). */
+  action: React.ReactNode
+}
+
+function Row({ c, action, ...props }: RowProps): React.JSX.Element {
+  return (
+    <div
+      className={`rail-item is-${status(c)} ${c.login === props.current ? 'is-current' : ''}`}
+      onClick={(e) => {
+        if ((e.ctrlKey || e.metaKey) && props.onPickNewTab) props.onPickNewTab(c.login)
+        else props.onPick(c.login)
+      }}
+      onAuxClick={(e) => {
+        if (e.button === 1 && props.onPickNewTab) {
+          e.preventDefault()
+          props.onPickNewTab(c.login)
+        }
+      }}
+      role="button"
+      title={tooltip(c, props.collapsed)}
+    >
+      {/* Avatars are not lazy: this list is short and always on screen, so
+          deferring only delays them. Lazy loading earns its keep in chat,
+          where hundreds of emotes scroll past. */}
+      <span className="rail-avatar-wrap">
+        {c.avatar ? (
+          <img className="rail-avatar" src={c.avatar} alt="" decoding="async" />
+        ) : (
+          <span className="rail-avatar rail-avatar-blank">
+            {c.display.charAt(0).toUpperCase()}
+          </span>
+        )}
+        <span className="rail-status" />
+      </span>
+
+      {!props.collapsed && (
+        <span className="rail-text">
+          <span className="rail-name">{c.display}</span>
+          <span className="rail-sub">
+            {c.live ? (c.game ?? 'Live') : STATUS_LABEL[status(c)]}
+          </span>
+        </span>
+      )}
+
+      {!props.collapsed && c.live && (
+        <span className="rail-viewers">{viewers(c.viewers)}</span>
+      )}
+
+      {!props.collapsed && action}
+    </div>
+  )
+}
+
 export function Favourites(props: Props): React.JSX.Element {
   const [adding, setAdding] = useState('')
   const sorted = order(props.channels)
   const liveCount = sorted.filter((c) => c.live).length
+  // Followed and live, minus the ones already in favourites; Twitch's order
+  // is by audience already.
+  const mine = new Set(props.channels.map((c) => c.login))
+  const following = (props.following ?? []).filter((c) => c.live && !mine.has(c.login))
 
   return (
     <nav className="rail glass-panel">
@@ -82,68 +143,44 @@ export function Favourites(props: Props): React.JSX.Element {
 
       <div className="rail-list">
         {sorted.map((c) => (
-          <div
-            key={c.login}
-            className={`rail-item is-${status(c)} ${c.login === props.current ? 'is-current' : ''}`}
-            onClick={(e) => {
-              if ((e.ctrlKey || e.metaKey) && props.onPickNewTab) props.onPickNewTab(c.login)
-              else props.onPick(c.login)
-            }}
-            onAuxClick={(e) => {
-              if (e.button === 1 && props.onPickNewTab) {
-                e.preventDefault()
-                props.onPickNewTab(c.login)
-              }
-            }}
-            role="button"
-            title={tooltip(c, props.collapsed)}
-          >
-            {/* Avatars are not lazy: this list is short and always on screen, so
-                deferring only delays them. Lazy loading earns its keep in chat,
-                where hundreds of emotes scroll past. */}
-            <span className="rail-avatar-wrap">
-              {c.avatar ? (
-                <img className="rail-avatar" src={c.avatar} alt="" decoding="async" />
-              ) : (
-                <span className="rail-avatar rail-avatar-blank">
-                  {c.display.charAt(0).toUpperCase()}
-                </span>
-              )}
-              <span className="rail-status" />
-            </span>
-
-            {!props.collapsed && (
-              <span className="rail-text">
-                <span className="rail-name">{c.display}</span>
-                <span className="rail-sub">
-                  {c.live ? (c.game ?? 'Live') : STATUS_LABEL[status(c)]}
-                </span>
-              </span>
-            )}
-
-            {!props.collapsed && c.live && (
-              <span className="rail-viewers">{viewers(c.viewers)}</span>
-            )}
-
-            {!props.collapsed && (
-              <button
-                className="rail-remove"
-                title="Remove"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  props.onRemove(c.login)
-                }}
-              >
+          <Row key={c.login} c={c} current={props.current} collapsed={props.collapsed}
+            onPick={props.onPick} onPickNewTab={props.onPickNewTab}
+            action={
+              <button className="rail-remove" title="Remove" onClick={(e) => {
+                e.stopPropagation()
+                props.onRemove(c.login)
+              }}>
                 &times;
               </button>
-            )}
-          </div>
+            } />
         ))}
 
         {props.channels.length === 0 && !props.collapsed && (
           <p className="rail-empty">
             Nothing here yet. Add a channel below, or star the one you are watching.
           </p>
+        )}
+
+        {following.length > 0 && (
+          <>
+            <div className="rail-section" role="heading" aria-level={3}>
+              {!props.collapsed && <span>Following</span>}
+              {!props.collapsed && <span className="rail-count" title={`${following.length} followed channels live`}>{following.length} live</span>}
+            </div>
+            {following.map((c) => (
+              <Row key={c.login} c={c} current={props.current} collapsed={props.collapsed}
+                onPick={props.onPick} onPickNewTab={props.onPickNewTab}
+                action={
+                  <button className="rail-remove rail-keep" title="Add to favourites" aria-label={`Add ${c.display} to favourites`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      props.onAdd(c.login)
+                    }}>
+                    +
+                  </button>
+                } />
+            ))}
+          </>
         )}
       </div>
 
