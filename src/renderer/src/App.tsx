@@ -948,6 +948,7 @@ export default function App({
       canSignIn={!!auth}
       accountLabel={signedIn ? `Account: ${auth?.user?.display ?? 'Twitch'}` : 'Sign in to Twitch'}
       onSignIn={() => setShowSignInSheet(true)}
+      onSignOut={signedIn ? () => void window.slipstream.auth.signOut().then(setAuth) : undefined}
       hudVisible={hudVisible}
       onHud={() => setHudVisible((visible) => !visible)}
       collapsed={chatCollapsed || !chatVisible}

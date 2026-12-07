@@ -25,7 +25,7 @@ async function launch(t, cleanupFails = false, storageAvailable = false) {
   context.electron = {
     app, BrowserWindow: Window, Menu: { setApplicationMenu() {} }, shell: {}, safeStorage: {},
     ipcMain: { handle: (name, fn) => context.handlers.set(name, fn) },
-    session: { defaultSession: { webRequest: { onHeadersReceived() {}, onBeforeRequest() {} } } }
+    session: { defaultSession: { webRequest: { onHeadersReceived() {}, onBeforeRequest() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDevicePermissionHandler() {}, setDisplayMediaRequestHandler() {} } }
   }
   context.Recorder = class {
     origin = ''

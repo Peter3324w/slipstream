@@ -176,6 +176,23 @@ function createWindow(): BrowserWindow {
  * Registered in dev as well as in a build, because the CORS grant below is what
  * makes a VOD playable and dev is where it gets tested.
  */
+/**
+ * What a page may ask the browser for. Slipstream needs fullscreen (the
+ * player, multi-view tiles) and writing to the clipboard (copying the sign-in
+ * code); nothing else - no camera, microphone, location, notifications, screen
+ * capture, USB, serial, MIDI or HID. Electron grants requests it is not told
+ * about, so everything else is refused here, for every page in the window.
+ */
+const ALLOWED_PERMISSIONS = new Set(['fullscreen', 'clipboard-sanitized-write'])
+
+function denyPermissions(): void {
+  const s = session.defaultSession
+  s.setPermissionRequestHandler((_contents, permission, callback) => callback(ALLOWED_PERMISSIONS.has(permission)))
+  s.setPermissionCheckHandler((_contents, permission) => ALLOWED_PERMISSIONS.has(permission))
+  s.setDevicePermissionHandler(() => false)
+  s.setDisplayMediaRequestHandler((_request, callback) => callback({}))
+}
+
 function applyResponseHeaders(): void {
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     const headers = { ...details.responseHeaders }
@@ -446,6 +463,7 @@ if (!app.requestSingleInstanceLock()) {
     await loadClientId()
     await restoreSession()
 
+    denyPermissions()
     applyResponseHeaders()
     guardVodCdn()
     registerIpc()

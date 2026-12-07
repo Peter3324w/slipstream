@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ThemePicker } from './ThemePicker'
-import { ChevronLeft, ChevronRight, Clock, Gauge, Help, Palette, Play, Power, Rail, Smile, Star, User } from './Icons'
+import { ChevronLeft, ChevronRight, Clock, Gauge, Help, Palette, Play, Power, Rail, SignOut, Smile, Star, User } from './Icons'
 
 // Bytes as B, KB or MB, for the chat and emote data readouts.
 function data(bytes: number): string {
@@ -19,6 +19,8 @@ interface Props {
   canSignIn: boolean
   accountLabel: string
   onSignIn: () => void
+  /** Set while signed in: signs out of Twitch here and revokes the login. */
+  onSignOut?: () => void
   hudVisible: boolean
   onHud: () => void
   collapsed: boolean
@@ -128,6 +130,12 @@ export function ChatMenu(props: Props): React.JSX.Element {
           <button className="chat-option" disabled={!props.canSignIn} onClick={() => action(props.onSignIn)}>
             <span className="chat-option-icon" aria-hidden="true"><User /></span>
             <span>{props.accountLabel}</span>
+          </button>
+        )}
+        {props.onSignOut && (
+          <button className="chat-option" onClick={() => action(props.onSignOut ?? (() => undefined))}>
+            <span className="chat-option-icon" aria-hidden="true"><SignOut size={16} /></span>
+            <span>Sign out</span>
           </button>
         )}
         <button className="chat-option" role="switch" aria-label="Memory readout" aria-checked={props.hudVisible} onClick={props.onHud}>
