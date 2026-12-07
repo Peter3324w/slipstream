@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ThemePicker } from './ThemePicker'
-import { ChevronLeft, ChevronRight, Clock, Gauge, Palette, Power, Rail, Smile, Star, User } from './Icons'
+import { ChevronLeft, ChevronRight, Clock, Gauge, Help, Palette, Play, Power, Rail, Smile, Star, User } from './Icons'
 
 // Bytes as B, KB or MB, for the chat and emote data readouts.
 function data(bytes: number): string {
@@ -32,6 +32,10 @@ interface Props {
   bytes: number
   closed: boolean
   onConnection: () => void
+  /** Desktop: replay the welcome tour. */
+  onTour?: () => void
+  /** Slipstream's page on Peter's Cave. */
+  onHelp: () => void
 }
 
 export function ChatMenu(props: Props): React.JSX.Element {
@@ -138,6 +142,17 @@ export function ChatMenu(props: Props): React.JSX.Element {
           </summary>
           <ThemePicker inline />
         </details>
+        <div className="chat-options-separator" />
+        {props.onTour && (
+          <button className="chat-option" onClick={() => action(props.onTour ?? (() => undefined))}>
+            <span className="chat-option-icon" aria-hidden="true"><Play size={16} /></span>
+            <span>Take the tour</span>
+          </button>
+        )}
+        <button className="chat-option" onClick={() => action(props.onHelp)}>
+          <span className="chat-option-icon" aria-hidden="true"><Help /></span>
+          <span>Help, on Peter’s Cave</span>
+        </button>
       </div>
     </div>
   )

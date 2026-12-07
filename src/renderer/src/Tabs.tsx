@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import App, { type TabInfo } from './App'
 import { Grid, Plus, Volume, VolumeOff } from './components/Icons'
 import { MultiView } from './multiview/MultiView'
+import { Onboarding } from './onboarding/Onboarding'
 
 /*
  * Browser-style tabs on the desktop. Each tab is a whole player (video, chat,
@@ -207,6 +208,7 @@ export function Tabs(): React.JSX.Element {
           )}
         </div>
       ))}
+      <Onboarding />
     </>
   )
 }

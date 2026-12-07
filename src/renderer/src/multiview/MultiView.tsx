@@ -4,7 +4,8 @@ import type { TabInfo } from '../App'
 import { Favourites } from '../components/Favourites'
 import { SearchForm } from '../components/SearchForm'
 import { WindowControls } from '../components/WindowControls'
-import { Rail } from '../components/Icons'
+import { Heart, Rail } from '../components/Icons'
+import { HELP_ME_URL, openLink } from '../onboarding/links'
 import { readFlag, writeFlag } from '../lib/appHelpers'
 import { RAIL_COLLAPSED_KEY, RAIL_KEY } from '../lib/layout'
 import { useFavourites } from '../lib/useFavourites'
@@ -143,6 +144,10 @@ export function MultiView({ slot, tabBar, tabMuted, onInfo, onOpenInNewTab }: Pr
           <button className={`toolbar-btn ${railVisible ? 'is-on' : ''}`} onClick={toggleRail}
             title={`${railVisible ? 'Hide' : 'Show'} favourites`} aria-label="Show favourites" aria-pressed={railVisible}>
             <Rail size={18} />
+          </button>
+          <button className="toolbar-btn toolbar-help" onClick={() => openLink(HELP_ME_URL)}
+            title="Help me, on Peter’s Cave" aria-label="Help me, on Peter’s Cave">
+            <Heart size={18} />
           </button>
         </div>
       </header>

@@ -31,7 +31,9 @@ import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, vodAge, withTimeo
 import { useSyncedState } from './lib/useSyncedState'
 import { CHAT_COLLAPSED_KEY, RAIL_COLLAPSED_KEY, RAIL_KEY, THEATRE_KEY } from './lib/layout'
 import { SearchForm } from './components/SearchForm'
-import { ChatBubble, Rail } from './components/Icons'
+import { ChatBubble, Heart, Rail } from './components/Icons'
+import { HELP_ME_URL, HELP_URL, openLink } from './onboarding/links'
+import { startTour } from './onboarding/Onboarding'
 import { StreamInfo } from './components/StreamInfo'
 import { useFavourites } from './lib/useFavourites'
 import { useShortcuts } from './lib/useShortcuts'
@@ -957,6 +959,8 @@ export default function App({
       bytes={chatBytes}
       closed={chatClosed}
       onConnection={chatClosed ? openChat : closeChat}
+      onTour={desktop ? startTour : undefined}
+      onHelp={() => openLink(HELP_URL)}
     />
   )
 
@@ -990,6 +994,10 @@ export default function App({
             <button className={`toolbar-btn ${chatShown ? 'is-on' : ''}`} onClick={toggleChatPanel}
               title={`${chatShown ? 'Collapse' : 'Expand'} chat`} aria-label="Show chat" aria-pressed={chatShown}>
               <ChatBubble size={18} />
+            </button>
+            <button className="toolbar-btn toolbar-help" onClick={() => openLink(HELP_ME_URL)}
+              title="Help me, on Peter’s Cave" aria-label="Help me, on Peter’s Cave">
+              <Heart size={18} />
             </button>
             {menu}
           </div>

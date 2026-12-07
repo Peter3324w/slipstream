@@ -24,6 +24,7 @@ import { channelSummaries, channelVods, vodComments } from './twitch'
 import { TemporaryDvr } from './dvr'
 import { LiveArchiveBuffer } from './live-archive'
 import { addFavourite, listFavourites, removeFavourite, setFavouritesDir } from './favourites'
+import { initSupport, markWatched } from './support'
 import {
   accessToken,
   beginDeviceFlow,
@@ -226,7 +227,7 @@ function registerAuthIpc(): void {
 }
 
 function registerIpc(): void {
-  ipcMain.handle('stream:resolve', async (_e, input: unknown, slotValue: unknown): Promise<ResolveResult> => {
+  const resolveStream = async (input: unknown, slotValue: unknown): Promise<ResolveResult> => {
     const slot = slotOf(slotValue)
     if (typeof input !== 'string')
       return { ok: false, reason: 'invalid_channel', message: 'Expected a channel name.' }
@@ -259,6 +260,12 @@ function registerIpc(): void {
       return result
     }
     return resolveVod(target.id, slot, () => version === resolveVersion.get(slot))
+  }
+  ipcMain.handle('stream:resolve', async (_e, input: unknown, slotValue: unknown): Promise<ResolveResult> => {
+    const result = await resolveStream(input, slotValue)
+    // Something played: a watching day, for when the support card is due.
+    if (result.ok) markWatched()
+    return result
   })
 
   ipcMain.handle('stream:release', async (_e, slotValue: unknown): Promise<void> => {
@@ -397,6 +404,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     setEmoteCacheDir(app.getPath('userData'))
     setFavouritesDir(app.getPath('userData'))
+    await initSupport(app.getPath('userData'))
 
     initAuth(
       app.getPath('userData'),
