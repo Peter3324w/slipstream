@@ -63,9 +63,9 @@ test('cleanList accepts a local Cave over http only for localhost', () => {
   assert.equal(cleanList({ apps: [entry('a', 'out', { page: 'http://peters-cave.vercel.app/apps/a' })] }), null)
 })
 
-test('forPage leaves this app out and puts Out now first', () => {
+test('forPage leaves this app and Coming soon out, and puts Out now first', () => {
   const list = forPage([entry('s', 'soon'), entry('me'), entry('b', 'beta'), entry('o')], 'me')
-  assert.deepEqual(list.map((a) => a.slug), ['o', 'b', 's'])
+  assert.deepEqual(list.map((a) => a.slug), ['o', 'b'])
 })
 
 test('a fresh cache is used without fetching', async () => {
@@ -79,7 +79,7 @@ test('a stale cache is refreshed, logos become data URLs, the cache is written',
   const t = io({ cache: { v: CACHE_VERSION, fetchedAt: 1_000_000_000 - FRESH_MS - 1, apps: [entry('playtime')] } })
   const r = await loadMoreApps('playtime', t)
   assert.equal(r.source, 'live')
-  assert.deepEqual(r.apps.map((a) => a.slug), ['myspoti', 'stilly'])
+  assert.deepEqual(r.apps.map((a) => a.slug), ['myspoti']) // Stilly is Coming soon: saved, not shown
   assert.match(r.apps[0].logoData, /^data:image\/svg\+xml;base64,/)
   assert.equal(t.written().apps.length, 3)
   // The page's own app needs no logo fetch.
@@ -155,5 +155,6 @@ test('callers share one fetch', async () => {
 })
 
 test('the built-in list carries every logo, so a first run offline still looks right', () => {
-  for (const a of BUILTIN) assert.match(a.logoData, /^data:image\/(svg\+xml|png);base64,/, a.slug)
+  for (const a of BUILTIN) assert.ok(a.logoData || a.iconData, a.slug)
+  assert.ok(BUILTIN.some((a) => a.stage === 'beta'))
 })

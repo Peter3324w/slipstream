@@ -5,14 +5,13 @@ import { Close, Grid } from './Icons'
 
 /* More apps: Peter's other apps, from the Cave (src/shared/more-apps.mjs
    fetches and caches the list in the main process). A toolbar button beside
-   Help me opens it as a sheet over the player. Grouped Out now, In beta,
-   Coming soon; Slipstream itself is left out. Every link opens the app's
+   Help me opens it as a sheet over the player. Grouped Out now, In beta
+   (Coming soon is left out); Slipstream itself is left out. Every link opens the app's
    Cave page in the browser, never an installer. Same page as in Kinora,
    Swift Downloader, Screen Color and PlayTime. */
 const GROUPS: { stage: Stage; label: string }[] = [
   { stage: 'out', label: 'Out now' },
-  { stage: 'beta', label: 'In beta' },
-  { stage: 'soon', label: 'Coming soon' }
+  { stage: 'beta', label: 'In beta' }
 ]
 
 // The four-point star either side of the stage tag.
