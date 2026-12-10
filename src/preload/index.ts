@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { MoreAppsResult } from '../shared/more-apps.mjs'
 import type {
   AppInfo,
   AuthStatus,
@@ -61,6 +62,11 @@ const api = {
     }
   },
 
+  /** Peter's other apps, from the Cave (see main/more-apps.ts). */
+  moreApps: {
+    list: (force?: boolean): Promise<MoreAppsResult> => ipcRenderer.invoke('moreApps:list', force)
+  },
+
   appInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),
 
   windowControls: {
@@ -96,7 +102,9 @@ const api = {
 }
 
 // The mobile bridge implements playback/chat but has no desktop window chrome.
-export type SlipstreamApi = Omit<typeof api, 'windowControls' | 'dvr' | 'support' | 'follows'> & {
+export type SlipstreamApi = Omit<typeof api, 'windowControls' | 'dvr' | 'support' | 'follows' | 'moreApps'> & {
+  /** The More apps sheet's list; desktop only. */
+  moreApps?: typeof api.moreApps
   follows?: typeof api.follows
   windowControls?: typeof api.windowControls
   /** The support card's counts; desktop only. */

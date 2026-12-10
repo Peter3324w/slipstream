@@ -36,6 +36,7 @@ import { ChatBubble, Heart, Rail } from './components/Icons'
 import { HELP_ME_URL, HELP_URL, openLink } from './onboarding/links'
 import { startTour } from './onboarding/Onboarding'
 import { StreamInfo } from './components/StreamInfo'
+import { MoreAppsButton } from './components/MoreApps'
 import { useFavourites } from './lib/useFavourites'
 import { useFollowing } from './lib/useFollowing'
 import { useShortcuts } from './lib/useShortcuts'
@@ -987,6 +988,7 @@ export default function App({
           // Chrome-style: the panel toggles, then the menu. Favouriting lives in
           // the channel info under (or, in theatre, over) the picture.
           <div className="toolbar-actions">
+            <MoreAppsButton />
             <button className={`toolbar-btn ${railShown ? 'is-on' : ''}`}
               onClick={() => {
                 // In theatre mode the column is folded away; asking for it leaves theatre.

@@ -4,6 +4,7 @@ import type { TabInfo } from '../App'
 import { Favourites } from '../components/Favourites'
 import { SearchForm } from '../components/SearchForm'
 import { WindowControls } from '../components/WindowControls'
+import { MoreAppsButton } from '../components/MoreApps'
 import { Heart, Rail } from '../components/Icons'
 import { HELP_ME_URL, openLink } from '../onboarding/links'
 import { readFlag, writeFlag } from '../lib/appHelpers'
@@ -149,6 +150,7 @@ export function MultiView({ slot, tabBar, tabMuted, active, onInfo, onOpenInNewT
         <SearchForm inputRef={inputRef} value={input} onChange={setInput} onSubmit={add}
           placeholder={`Add a channel or video link (${tiles.length}/${MAX_TILES})`} label="Add a channel to multi-view" />
         <div className="toolbar-actions">
+          <MoreAppsButton />
           <button className={`toolbar-btn ${railVisible ? 'is-on' : ''}`} onClick={toggleRail}
             title={`${railVisible ? 'Hide' : 'Show'} favourites`} aria-label="Show favourites" aria-pressed={railVisible}>
             <Rail size={18} />
