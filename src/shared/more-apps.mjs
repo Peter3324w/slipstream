@@ -105,21 +105,26 @@ async function logoToData(fetchImpl, url) {
   return `data:${type};base64,${buf.toString('base64')}`
 }
 
-/**
- * The list for the page.
- * io = { fetch, readCache(): object|null, writeCache(object), now(): number, caveUrl? }
- * Returns { apps, source: 'live' | 'cache' | 'builtin', fetchedAt }.
- * Never throws: a failed fetch falls back to the cache, then BUILTIN.
- */
-export async function loadMoreApps(self, io, { force = false } = {}) {
+function readSaved(io) {
   let cache = null
   try {
     cache = io.readCache()
   } catch {}
-  const cached = cache && cache.v === CACHE_VERSION && Array.isArray(cache.apps) && cache.apps.length ? cache : null
+  return cache && cache.v === CACHE_VERSION && Array.isArray(cache.apps) && cache.apps.length ? cache : null
+}
+
+/**
+ * Fetches the list (or uses a fresh saved copy) and waits for it.
+ * io = { fetch, readCache(): object|null, writeCache(object), now(): number, caveUrl? }
+ * Returns { apps, source: 'live' | 'cache' | 'builtin', fetchedAt, offline, stale }:
+ * offline is true only when the Cave couldn't be reached.
+ * Never throws: a failed fetch falls back to the cache, then BUILTIN.
+ */
+export async function loadMoreApps(self, io, { force = false } = {}) {
+  const cached = readSaved(io)
   const now = io.now()
   if (cached && !force && now - cached.fetchedAt < FRESH_MS) {
-    return { apps: forPage(cached.apps, self), source: 'cache', fetchedAt: cached.fetchedAt }
+    return { apps: forPage(cached.apps, self), source: 'cache', fetchedAt: cached.fetchedAt, offline: false, stale: false }
   }
   try {
     const caveUrl = io.caveUrl || CAVE_URL
@@ -139,9 +144,42 @@ export async function loadMoreApps(self, io, { force = false } = {}) {
     try {
       io.writeCache(next)
     } catch {}
-    return { apps: forPage(apps, self), source: 'live', fetchedAt: now }
+    return { apps: forPage(apps, self), source: 'live', fetchedAt: now, offline: false, stale: false }
   } catch {
-    if (cached) return { apps: forPage(cached.apps, self), source: 'cache', fetchedAt: cached.fetchedAt }
-    return { apps: forPage(BUILTIN, self), source: 'builtin', fetchedAt: null }
+    if (cached) return { apps: forPage(cached.apps, self), source: 'cache', fetchedAt: cached.fetchedAt, offline: true, stale: false }
+    return { apps: forPage(BUILTIN, self), source: 'builtin', fetchedAt: null, offline: true, stale: false }
+  }
+}
+
+/**
+ * What the main process hands the page; one per app. list(mode):
+ *   'now' (default) answers at once, never waiting on the network: a fresh
+ *         saved copy, or else the saved copy (BUILTIN on a first run) marked
+ *         stale while a refresh runs in the background.
+ *   'fresh' waits for that refresh; the page asks for it after a stale answer.
+ *   'force' fetches again, for Try again.
+ * Only one fetch runs at a time; callers share it. warm() fetches early, at
+ * startup, so the page usually opens on a fresh copy.
+ */
+export function moreAppsSource(self, io) {
+  let running = null
+  const refresh = (force) => {
+    if (!running) running = loadMoreApps(self, io, { force }).finally(() => (running = null))
+    return running
+  }
+  return {
+    async list(mode) {
+      if (mode === 'force') return refresh(true)
+      if (mode === 'fresh') return refresh(false)
+      const saved = readSaved(io)
+      if (saved && io.now() - saved.fetchedAt < FRESH_MS) {
+        return { apps: forPage(saved.apps, self), source: 'cache', fetchedAt: saved.fetchedAt, offline: false, stale: false }
+      }
+      refresh(false)
+      return saved
+        ? { apps: forPage(saved.apps, self), source: 'cache', fetchedAt: saved.fetchedAt, offline: false, stale: true }
+        : { apps: forPage(BUILTIN, self), source: 'builtin', fetchedAt: null, offline: false, stale: true }
+    },
+    warm: () => refresh(false)
   }
 }

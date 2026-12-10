@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { MoreApp, MoreAppsResult, Stage } from '../../../shared/more-apps.mjs'
+import { useEffect, useRef, useState } from 'react'
+import type { MoreApp, MoreAppsMode, MoreAppsResult, Stage } from '../../../shared/more-apps.mjs'
 import { CAVE_URL, openLink } from '../onboarding/links'
 import { Close, Grid } from './Icons'
 
@@ -88,18 +88,32 @@ function MoreAppsSheet({ onClose }: { onClose: () => void }): React.JSX.Element 
   const [state, setState] = useState<MoreAppsResult | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const load = async (force: boolean): Promise<void> => {
+  const alive = useRef(false)
+
+  // The first answer comes at once (the saved list); a stale one is swapped
+  // for the fresh list when it lands. Try again forces a new fetch.
+  const load = async (mode: MoreAppsMode): Promise<void> => {
     const list = window.slipstream.moreApps?.list
     if (!list) return
     setBusy(true)
     try {
-      setState(await list(force))
+      const first = await list(mode)
+      if (!alive.current) return
+      setState(first)
+      if (first.stale) {
+        const fresh = await list('fresh')
+        if (alive.current) setState(fresh)
+      }
     } finally {
-      setBusy(false)
+      if (alive.current) setBusy(false)
     }
   }
   useEffect(() => {
-    void load(false)
+    alive.current = true
+    void load('now')
+    return () => {
+      alive.current = false
+    }
   }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -123,14 +137,14 @@ function MoreAppsSheet({ onClose }: { onClose: () => void }): React.JSX.Element 
           </button>
         </header>
 
-        {state && state.source !== 'live' && (
+        {state?.offline && (
           <div className="ma-offline">
             <span>
               {state.source === 'builtin'
                 ? 'Couldn’t reach Peter’s Cave, so this is the list that came with Slipstream.'
                 : 'Showing the list from your last visit. Peter’s Cave couldn’t be reached just now.'}
             </span>
-            <button className="btn" onClick={() => void load(true)} disabled={busy}>
+            <button className="btn" onClick={() => void load('force')} disabled={busy}>
               Try again
             </button>
           </div>
