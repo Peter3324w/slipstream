@@ -12,6 +12,7 @@ import { Player, type QualityLevel } from './player/hls'
 import { PauseRecording, type RecordingState } from './player/pauseRecording'
 import { useVideoZoom } from './player/zoom'
 import { useFullscreenControls } from './player/useFullscreenControls'
+import { useIdleCursor } from './player/useIdleCursor'
 import { TwitchChat, type ChatState } from './chat/irc'
 import { ChatList } from './chat/messageList'
 import { ChatSync } from './chat/sync'
@@ -139,6 +140,8 @@ export default function App({
   )
   const pinnedRef = useRef<string | null>(pinnedLabel)
   const [playing, setPlaying] = useState(false)
+  // Desktop: the mouse fades off a playing picture after 4 s of rest.
+  const cursorIdle = useIdleCursor(stageRef, desktop && playing)
   /** The scrubbable window. Polled, because MSE has no event for it moving. */
   const [dvr, setDvr] = useState({ start: 0, end: 0, current: 0 })
   const [volume, setVolume] = useState(() => Number(localStorage.getItem(VOLUME_KEY) ?? 0.6))
@@ -1032,7 +1035,7 @@ export default function App({
         onAdd={(login) => void mutateFavourites(window.slipstream.favourites.add, login)}
       />
 
-      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}`} ref={stageRef}>
+      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}${cursorIdle ? ' is-idle' : ''}`} ref={stageRef}>
         {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
           favourites={favourites} onFavouritesChange={updateProfileFavourites}
           onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}

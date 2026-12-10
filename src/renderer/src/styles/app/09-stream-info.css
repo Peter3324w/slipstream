@@ -28,6 +28,15 @@
   opacity: 1;
   pointer-events: auto;
 }
+/* Mouse resting on a playing picture for 4 s (useIdleCursor): the cursor and
+   the hover chrome fade out together; any move brings both back. */
+.stage.is-desktop.is-idle .video-wrap > .controls,
+.stage.is-desktop.is-idle > .stream-card {
+  opacity: 0;
+  pointer-events: none;
+}
+.stage.is-desktop.is-idle,
+.stage.is-desktop.is-idle * { cursor: none !important; }
 
 /* The phone app lays the video box out itself; only desktop has the area. */
 .video-area { display: contents; }
