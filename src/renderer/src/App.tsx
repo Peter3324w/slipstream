@@ -988,6 +988,7 @@ export default function App({
           // Chrome-style: the panel toggles, then the menu. Favouriting lives in
           // the channel info under (or, in theatre, over) the picture.
           <div className="toolbar-actions">
+            <MoreAppsButton />
             <button className={`toolbar-btn ${railShown ? 'is-on' : ''}`}
               onClick={() => {
                 // In theatre mode the column is folded away; asking for it leaves theatre.
@@ -1000,7 +1001,6 @@ export default function App({
               title={`${chatShown ? 'Collapse' : 'Expand'} chat`} aria-label="Show chat" aria-pressed={chatShown}>
               <ChatBubble size={18} />
             </button>
-            <MoreAppsButton />
             <button className="toolbar-btn toolbar-help" onClick={() => openLink(HELP_ME_URL)}
               title="Help me, on Peter’s Cave" aria-label="Help me, on Peter’s Cave">
               <Heart size={18} />

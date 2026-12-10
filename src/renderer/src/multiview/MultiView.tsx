@@ -150,11 +150,11 @@ export function MultiView({ slot, tabBar, tabMuted, active, onInfo, onOpenInNewT
         <SearchForm inputRef={inputRef} value={input} onChange={setInput} onSubmit={add}
           placeholder={`Add a channel or video link (${tiles.length}/${MAX_TILES})`} label="Add a channel to multi-view" />
         <div className="toolbar-actions">
+          <MoreAppsButton />
           <button className={`toolbar-btn ${railVisible ? 'is-on' : ''}`} onClick={toggleRail}
             title={`${railVisible ? 'Hide' : 'Show'} favourites`} aria-label="Show favourites" aria-pressed={railVisible}>
             <Rail size={18} />
           </button>
-          <MoreAppsButton />
           <button className="toolbar-btn toolbar-help" onClick={() => openLink(HELP_ME_URL)}
             title="Help me, on Peter’s Cave" aria-label="Help me, on Peter’s Cave">
             <Heart size={18} />
