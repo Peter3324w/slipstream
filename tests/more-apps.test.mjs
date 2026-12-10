@@ -153,3 +153,7 @@ test('callers share one fetch', async () => {
   await Promise.all([src.list(), src.list('fresh'), src.warm()])
   assert.equal(t.calls.filter((u) => u.endsWith('/api/apps')).length, 1)
 })
+
+test('the built-in list carries every logo, so a first run offline still looks right', () => {
+  for (const a of BUILTIN) assert.match(a.logoData, /^data:image\/(svg\+xml|png);base64,/, a.slug)
+})
