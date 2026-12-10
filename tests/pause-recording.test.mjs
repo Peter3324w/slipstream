@@ -201,3 +201,18 @@ test('Player recorded load honors zero offset, pause, selected rendition and ori
   assert.equal(hls.destroyed, undefined)
   player.destroy()
 })
+
+test('a failed pause message clears when playback resumes and the next pause retries', async () => {
+  const { coordinator, calls, reject } = setup()
+  coordinator.fail('Could not save this pause: no timestamp.')
+  assert.equal(coordinator.state.kind, 'failed')
+  coordinator.clearFailure(); await flush()
+  assert.deepEqual(coordinator.state, { kind: 'idle', error: null, resumeRequested: false })
+
+  coordinator.pause({ rendition: '720p60', programDateTime: 1000 })
+  reject(new Error('network')); await flush()
+  assert.equal(coordinator.state.kind, 'failed')
+  coordinator.clearFailure(); await flush()
+  assert.equal(coordinator.state.kind, 'idle')
+  assert.deepEqual(calls.at(-1), ['stop'])
+})

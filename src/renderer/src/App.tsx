@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import type {
-  AuthStatus,
-  EmoteProvider,
-  ResolveFailure,
-  ResolveResult,
-  ResolvedStream
-} from '@shared/types'
-import { EMOTE_PROVIDERS } from '@shared/types'
+import type { ResolveResult } from '@shared/types'
 import { parseWatchInput, type WatchTarget } from '@shared/channel'
-import { Player, type QualityLevel } from './player/hls'
+import { Player } from './player/hls'
 import { PauseRecording, type RecordingState } from './player/pauseRecording'
 import { useVideoZoom } from './player/zoom'
 import { useFullscreenControls } from './player/useFullscreenControls'
+import { useIdleCursor } from './player/useIdleCursor'
+import { useQuality } from './player/useQuality'
+import { useDvrWindow } from './player/useDvrWindow'
+import { useVolume } from './player/useVolume'
+import { useRecordingPoll } from './player/useRecordingPoll'
+import { useVideoAspect } from './player/useVideoAspect'
 import { TwitchChat, type ChatState } from './chat/irc'
 import { ChatList } from './chat/messageList'
 import { ChatSync } from './chat/sync'
 import { VodChat, type VodChatState } from './chat/vodChat'
 import { EmoteTraffic } from './chat/emotes'
+import { useEmoteSettings } from './chat/useEmoteSettings'
 import { ChatPane } from './components/ChatPane'
 import { StageVods } from './components/StageVods'
 import { Controls } from './components/Controls'
@@ -28,52 +28,34 @@ import { SignIn } from './components/SignIn'
 import { Placeholder } from './components/Placeholder'
 import { ChannelProfile } from './components/ChannelProfile'
 import { WindowControls } from './components/WindowControls'
-import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, vodAge, withTimeout, writeFlag } from './lib/appHelpers'
-import { useSyncedState } from './lib/useSyncedState'
-import { CHAT_COLLAPSED_KEY, RAIL_COLLAPSED_KEY, RAIL_KEY, THEATRE_KEY } from './lib/layout'
-import { SearchForm } from './components/SearchForm'
-import { ChatBubble, Heart, Rail } from './components/Icons'
-import { HELP_ME_URL, HELP_URL, openLink } from './onboarding/links'
-import { startTour } from './onboarding/Onboarding'
+import { Titlebar } from './components/Titlebar'
+import { NowPlaying } from './components/NowPlaying'
 import { StreamInfo } from './components/StreamInfo'
-import { MoreAppsButton } from './components/MoreApps'
+import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, withTimeout, writeFlag } from './lib/appHelpers'
+import { HELP_URL, openLink } from './onboarding/links'
+import { startTour } from './onboarding/Onboarding'
 import { useFavourites } from './lib/useFavourites'
 import { useFollowing } from './lib/useFollowing'
 import { useShortcuts } from './lib/useShortcuts'
+import { useLayout } from './lib/useLayout'
+import { useAuth } from './lib/useAuth'
+import { useTabChrome, type Phase, type TabInfo } from './lib/useTabChrome'
 
-type Phase =
-  | { kind: 'idle' }
-  | { kind: 'resolving'; channel: string }
-  | { kind: 'playing'; stream: ResolvedStream }
-  | { kind: 'error'; reason: ResolveFailure; message: string }
+export type { TabInfo }
 
-const VOLUME_KEY = 'slipstream.volume'
-const QUALITY_KEY = 'slipstream.quality'
-const CHAT_CLOSED_KEY = 'slipstream.chatClosed'
-/**
- * Sign-in is optional in a way the rest of this app is not: watching, reading
- * chat, emotes and favourites all work with no account. It is only needed to
- * *send* messages, so the entry point can be put away without losing anything.
+/*
+ * One tab's player: the stream it is watching, its chat, and the panels around
+ * them. The session flow - start, stop, refresh, Jump Live and the wiring of
+ * player, chat and pause recording - stays here because each step touches all
+ * of them; everything around it lives in its own hook or component.
  */
-const HIDE_SIGNIN_KEY = 'slipstream.hideSignIn'
-const EMOTES_KEY = 'slipstream.emotes'
-/** Stored as "off" only; Twitch's own emotes are the default. */
-const TWITCH_EMOTES_OFF_KEY = 'slipstream.twitchEmotesOff'
+
+const CHAT_CLOSED_KEY = 'slipstream.chatClosed'
 /** Stored as "off" only; sync is the default. */
 const CHAT_SYNC_OFF_KEY = 'slipstream.chatSyncOff'
 
 /** Said once, in the log, so replay is never mistaken for a live room. */
 const VOD_CHAT_NOTE = 'Replaying chat as it was said. Pause or seek and it follows the video.'
-
-/** What a tab shows in the tab bar. */
-export interface TabInfo {
-  label: string
-  state: 'idle' | 'loading' | 'live' | 'vod' | 'error'
-  /** The channel's picture when it is a favourite (the rail already has it). */
-  avatar: string | null
-  /** A multi-view tab, drawn with a grid icon. */
-  multi?: boolean
-}
 
 interface AppProps {
   initialWatch?: string
@@ -96,12 +78,8 @@ export default function App({
 }: AppProps = {}): React.JSX.Element {
   /** The tabbed desktop window, as opposed to the phone app's single player. */
   const desktop = tabBar !== undefined
-  // Refs, so the callbacks below stay stable; the slot never changes for a tab.
+  // A ref, so the callbacks below stay stable; the slot never changes for a tab.
   const bridgeRef = useRef(tabBridge(slot))
-  const onInfoRef = useRef(onInfo)
-  useEffect(() => {
-    onInfoRef.current = onInfo
-  }, [onInfo])
   const inputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -109,12 +87,14 @@ export default function App({
   const fullscreenControlsHidden = useFullscreenControls(stageRef)
   const zoom = useVideoZoom(wrapRef, videoRef)
   const resetZoom = zoom.reset
+  useVideoAspect(videoRef, stageRef)
   const logRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Player | null>(null)
   const recordingRef = useRef<PauseRecording | null>(null)
   const liveArmedRef = useRef(false)
   const liveMasterRef = useRef<string | null>(null)
   const [recording, setRecording] = useState<RecordingState>({ kind: 'idle', error: null })
+  useRecordingPoll(recording.kind, bridgeRef, recordingRef, videoRef)
   const chatRef = useRef<TwitchChat | null>(null)
   const listRef = useRef<ChatList | null>(null)
   const syncRef = useRef<ChatSync | null>(null)
@@ -127,41 +107,26 @@ export default function App({
   const [channel, setChannel] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [stopRequested, setStopRequested] = useState(false)
-  const [levels, setLevels] = useState<QualityLevel[]>([])
-  /** What hls.js is actually playing. Under ABR this moves on its own. */
-  const [activeLevel, setActiveLevel] = useState(-1)
-  /**
-   * What the viewer asked for, as a label rather than an index, because level
-   * indices are per-manifest and mean nothing on the next channel. null = Auto.
-   */
-  const [pinnedLabel, setPinnedLabel] = useState<string | null>(() =>
-    localStorage.getItem(QUALITY_KEY)
-  )
-  const pinnedRef = useRef<string | null>(pinnedLabel)
+  const { levels, setLevels, activeLevel, setActiveLevel, pinnedLabel, setPinnedLabel, pinnedRef, pick } = useQuality(playerRef)
   const [playing, setPlaying] = useState(false)
-  /** The scrubbable window. Polled, because MSE has no event for it moving. */
-  const [dvr, setDvr] = useState({ start: 0, end: 0, current: 0 })
-  const [volume, setVolume] = useState(() => Number(localStorage.getItem(VOLUME_KEY) ?? 0.6))
-  const [muted, setMuted] = useState(false)
+  // Desktop: the mouse fades off a playing picture after 4 s of rest.
+  const cursorIdle = useIdleCursor(stageRef, desktop && playing)
+  const { dvr, resetDvr } = useDvrWindow(playerRef, videoRef, phase.kind === 'playing')
+  const { volume, muted, changeVolume, toggleMute } = useVolume(videoRef, tabMuted)
   const [chatState, setChatState] = useState<ChatState>('idle')
   const [showJump, setShowJump] = useState(false)
   const { favourites, rows, mutateFavourites, setSavedFavourites: updateProfileFavourites } = useFavourites()
   const following = useFollowing()
-  // Panel layout is the window's, not the tab's: the same in every tab.
-  const [theatre, setTheatre] = useSyncedState(THEATRE_KEY, () => readFlag(THEATRE_KEY))
-  const [railVisible, setRailVisible] = useSyncedState(RAIL_KEY, () => localStorage.getItem(RAIL_KEY) !== '0')
-  const [railCollapsed, setRailCollapsed] = useSyncedState(RAIL_COLLAPSED_KEY, () => readFlag(RAIL_COLLAPSED_KEY))
-  const [chatCollapsed, setChatCollapsed] = useSyncedState(CHAT_COLLAPSED_KEY, () => readFlag(CHAT_COLLAPSED_KEY))
+  const layout = useLayout(desktop)
+  const { inTheatre, toggleTheatre, toggleChat, showChat } = layout
   /** Chat held back to the frame on screen, so pausing or rewinding moves it too. */
   const [chatSync, setChatSync] = useState(() => !readFlag(CHAT_SYNC_OFF_KEY))
 
-  const [auth, setAuth] = useState<AuthStatus | null>(null)
-  const [showSignInSheet, setShowSignInSheet] = useState(false)
-  const [hideSignIn, setHideSignIn] = useState(() => localStorage.getItem(HIDE_SIGNIN_KEY) === '1')
+  const account = useAuth()
+  const { setAuth, signedIn } = account
   /** Set from USERSTATE: Twitch accepting the token is what makes sending real. */
   const [canSend, setCanSend] = useState(false)
 
-  const [chatVisible, setChatVisible] = useState(true)
   /**
    * Closed is not hidden. Hidden keeps the socket up, so the log stays current
    * and you pay for it the whole time. Closed drops the connection and frees the
@@ -171,29 +136,6 @@ export default function App({
   const [chatClosed, setChatClosed] = useState(() => localStorage.getItem(CHAT_CLOSED_KEY) === '1')
   const chatClosedRef = useRef(chatClosed)
   const [chatBytes, setChatBytes] = useState(0)
-
-  /**
-   * Third-party emotes, per provider. All on by default, but individually
-   * switchable: 7TV is ~1000 emotes behind a 290KB index while BTTV and FFZ
-   * together are a couple of hundred and cost almost nothing, so on a poor
-   * connection which ones you keep is a real choice.
-   */
-  const [emoteProviders, setEmoteProviders] = useState<EmoteProvider[]>(() => {
-    const stored = localStorage.getItem(EMOTES_KEY)
-    if (stored === null) return EMOTE_PROVIDERS
-    // An empty string is "none", which is different from never having chosen.
-    return EMOTE_PROVIDERS.filter((p) => stored.split(',').includes(p))
-  })
-  const emoteProvidersRef = useRef<EmoteProvider[]>(emoteProviders)
-
-  /**
-   * Twitch's own emotes. Separate from the providers above because nothing is
-   * fetched for them - they arrive as ranges in the message tags - but they are
-   * the bulk of what a channel uses, so "turn emotes off" has to include them or
-   * it does not mean anything. Off, every emote reads as its name.
-   */
-  const [twitchEmotes, setTwitchEmotes] = useState(() => !readFlag(TWITCH_EMOTES_OFF_KEY))
-  const twitchEmotesRef = useRef(twitchEmotes)
 
   /**
    * What is being watched, and the token that makes a slow resolve discard itself.
@@ -210,6 +152,9 @@ export default function App({
   const [emoteBytes, setEmoteBytes] = useState(0)
   const trafficRef = useRef<EmoteTraffic | null>(null)
   const [hudVisible, setHudVisible] = useState(false)
+  const { emotesOn, twitchEmotesRef, loadEmotes, setAllEmotes } = useEmoteSettings(listRef, loginRef, vodLoginRef)
+
+  useTabChrome({ phase, channel, profileLogin, rows, active, tabbed: !!tabBar, onInfo, inputRef })
 
   /**
    * Handed to the chat client, which calls it on every connect and reconnect.
@@ -220,50 +165,6 @@ export default function App({
     if (!bridgeReady()) return null
     return window.slipstream.auth.chatCredentials()
   }, [])
-
-  const loadEmotes = useCallback(async (login: string): Promise<void> => {
-    const wanted = emoteProvidersRef.current
-    if (!wanted.length || !bridgeReady()) {
-      if (listRef.current) listRef.current.emotes = null
-      return
-    }
-
-    const set = await window.slipstream.fetchEmotes(login, wanted).catch(() => null)
-    if (!set) return
-    // Both can change while a thousand emotes are being fetched. A VOD has no
-    // live login, so its broadcaster is the one to compare against - checking
-    // loginRef alone threw away every table fetched for a replay.
-    const current = loginRef.current ?? vodLoginRef.current
-    if (current !== login || emoteProvidersRef.current !== wanted) return
-
-    if (listRef.current) listRef.current.emotes = set.emotes
-    if (set.errors.length) listRef.current?.system(`Emotes: ${set.errors.join('; ')}`)
-  }, [])
-
-  /**
-   * The whole emote control: pictures, or words. Every source moves together,
-   * because that is the decision anyone actually has while reading chat - and it
-   * is the one that matters on a metered or tethered line, where a busy channel
-   * is most of the traffic.
-   */
-  const setAllEmotes = useCallback(
-    (on: boolean): void => {
-      twitchEmotesRef.current = on
-      setTwitchEmotes(on)
-      localStorage.setItem(TWITCH_EMOTES_OFF_KEY, on ? '0' : '1')
-      if (listRef.current) listRef.current.twitch = on
-
-      const next = on ? EMOTE_PROVIDERS : []
-      emoteProvidersRef.current = next
-      setEmoteProviders(next)
-      localStorage.setItem(EMOTES_KEY, next.join(','))
-
-      const login = loginRef.current ?? vodLoginRef.current
-      if (login) void loadEmotes(login)
-      else if (listRef.current) listRef.current.emotes = null
-    },
-    [loadEmotes]
-  )
 
   const start = useCallback(async (raw: string): Promise<void> => {
     setProfileLogin(null)
@@ -309,7 +210,7 @@ export default function App({
     vodChatRef.current?.stop()
     setActiveLevel(-1)
     setPlaying(false)
-    setDvr({ start: 0, end: 0, current: 0 })
+    resetDvr()
 
     let result: ResolveResult
     try {
@@ -375,7 +276,7 @@ export default function App({
       chatRef.current?.connect(login, credentials)
       void loadEmotes(login)
     }
-  }, [loadEmotes, credentials])
+  }, [loadEmotes, credentials, setLevels, setActiveLevel, resetDvr])
 
   const closeChat = useCallback((): void => {
     chatClosedRef.current = true
@@ -393,7 +294,7 @@ export default function App({
   const openChat = useCallback((): void => {
     chatClosedRef.current = false
     setChatClosed(false)
-    setChatVisible(true)
+    showChat()
     localStorage.removeItem(CHAT_CLOSED_KEY)
     const login = loginRef.current
     if (login) {
@@ -407,13 +308,8 @@ export default function App({
       vodChatRef.current?.start(vodIdRef.current)
       if (vodLoginRef.current) void loadEmotes(vodLoginRef.current)
     }
-  }, [loadEmotes, credentials])
+  }, [loadEmotes, credentials, showChat])
 
-  /**
-   * Show/hide only, in every state. Reconnecting is deliberately NOT on this
-   * button: it costs data, so it lives behind Connect in the panel itself.
-   */
-  const toggleChat = useCallback((): void => setChatVisible((v) => !v), [])
 
   const toggleChatSync = useCallback((): void => {
     setChatSync((v) => {
@@ -423,26 +319,6 @@ export default function App({
     })
   }, [])
 
-  const toggleRailCollapsed = useCallback((): void => {
-    setRailCollapsed((v) => {
-      writeFlag(RAIL_COLLAPSED_KEY, !v)
-      return !v
-    })
-  }, [setRailCollapsed])
-
-  const toggleTheatre = useCallback((): void => {
-    setTheatre((v) => {
-      writeFlag(THEATRE_KEY, !v)
-      return !v
-    })
-  }, [setTheatre])
-
-  const toggleChatCollapsed = useCallback((): void => {
-    setChatCollapsed((v) => {
-      writeFlag(CHAT_COLLAPSED_KEY, !v)
-      return !v
-    })
-  }, [setChatCollapsed])
 
   const cancel = useCallback((): void => {
     // Clearing the ref makes any in-flight resolve discard itself on return.
@@ -477,13 +353,13 @@ export default function App({
     setLevels([])
     setActiveLevel(-1)
     setPlaying(false)
-    setDvr({ start: 0, end: 0, current: 0 })
+    resetDvr()
     chatRef.current?.disconnect()
     setChatState('idle')
     setChatBytes(0)
     syncRef.current?.reset()
     if (listRef.current) listRef.current.emotes = null
-  }, [])
+  }, [setLevels, setActiveLevel, resetDvr])
 
   const requestStop = useCallback((): void => {
     if (phase.kind !== 'idle') setStopRequested(true)
@@ -613,7 +489,7 @@ export default function App({
       chatRef.current = null
       listRef.current = null
     }
-  }, [refresh])
+  }, [refresh, setLevels, setActiveLevel, setPinnedLabel, pinnedRef, twitchEmotesRef])
 
   // Only the mobile home supplies an initial selection. Mount the player first,
   // then resolve it; invalidate pending requests when returning home.
@@ -623,22 +499,6 @@ export default function App({
     void start(initialWatch)
     return () => { targetRef.current = null }
   }, [initialWatch, start])
-
-  // The picture's shape, for sizing its box on desktop (see 09-stream-info.css).
-  useEffect(() => {
-    const video = videoRef.current
-    const stage = stageRef.current
-    if (!video || !stage) return
-    const measure = (): void => {
-      if (video.videoWidth && video.videoHeight) stage.style.setProperty('--video-ar', String(video.videoWidth / video.videoHeight))
-    }
-    video.addEventListener('loadedmetadata', measure)
-    video.addEventListener('resize', measure)
-    return () => {
-      video.removeEventListener('loadedmetadata', measure)
-      video.removeEventListener('resize', measure)
-    }
-  }, [])
 
   // video element -> react state
   useEffect(() => {
@@ -650,6 +510,7 @@ export default function App({
         video.pause()
         return
       }
+      recordingRef.current?.clearFailure()
       playerRef.current?.retryRecordedLoading()
       setPlaying(true)
     }
@@ -661,7 +522,7 @@ export default function App({
       if (!coordinator || coordinator.state.kind !== 'idle') return
       const snapshot = playerRef.current?.pauseSnapshot()
       if (snapshot) coordinator.pause(snapshot)
-      else setRecording({ kind: 'failed', error: 'Could not save this pause: the stream did not provide a playback timestamp.' })
+      else coordinator.fail('Could not save this pause: the stream did not provide a playback timestamp.')
     }
     video.addEventListener('play', onPlay)
     video.addEventListener('playing', onPlaying)
@@ -673,85 +534,11 @@ export default function App({
     }
   }, [])
 
-  useEffect(() => {
-    // Kind first: without a preload bridge dvr() would throw on mount.
-    if (recording.kind !== 'recording') return
-    const api = bridgeRef.current.dvr()
-    if (!api) return
-    const coordinator = recordingRef.current
-    let cancelled = false
-    let polling = false
-    const tick = async (): Promise<void> => {
-      if (polling) return
-      polling = true
-      try {
-        await api.position(videoRef.current?.currentTime ?? 0)
-        const status = await api.status()
-        if (!cancelled && coordinator === recordingRef.current && status.error) coordinator?.reportError(status.error)
-      } catch (error) {
-        if (!cancelled) coordinator?.reportError(error instanceof Error ? error.message : String(error))
-      } finally { polling = false }
-    }
-    const timer = setInterval(() => void tick(), 1000)
-    return () => { cancelled = true; clearInterval(timer) }
-  }, [recording.kind])
-
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
-    video.volume = volume
-    // Every tab plays its sound unless it is muted from the tab bar.
-    video.muted = muted || tabMuted
-    localStorage.setItem(VOLUME_KEY, String(volume))
-  }, [volume, muted, tabMuted])
-
-  // The buffer's floor and the live edge both move on their own, and MSE fires
-  // no event when they do, so the bar has to be driven by polling. timeupdate
-  // alone is too coarse (~4Hz, and it stops while paused).
-  useEffect(() => {
-    if (phase.kind !== 'playing') return
-    const video = videoRef.current
-    const tick = (): void => {
-      const next = playerRef.current?.seekableWindow()
-      if (!next) return
-      // Bail when nothing moved. Without this the control bar, chat pane and
-      // favourites re-render four times a second while the video is paused,
-      // for a bar that cannot have shifted a pixel.
-      setDvr((prev) =>
-        Math.abs(prev.current - next.current) < 0.1 &&
-        Math.abs(prev.start - next.start) < 0.1 &&
-        Math.abs(prev.end - next.end) < 0.1
-          ? prev
-          : next
-      )
-    }
-    tick()
-    const id = setInterval(tick, 250)
-    video?.addEventListener('timeupdate', tick)
-    return () => {
-      clearInterval(id)
-      video?.removeEventListener('timeupdate', tick)
-    }
-  }, [phase.kind])
-
-  useEffect(() => {
-    pinnedRef.current = pinnedLabel
-  }, [pinnedLabel])
-
-  useEffect(() => {
-    if (!bridgeReady()) return
-    void window.slipstream.auth.status().then(setAuth)
-    return window.slipstream.auth.onChanged(setAuth)
-  }, [])
-
   /**
    * Signing in or out mid-stream has to re-handshake: the token is only read
    * when the socket opens. Keyed on signed-in-ness, not on the whole status, so
    * a countdown tick does not drop the connection.
    */
-  const signedIn = auth?.state === 'signed_in'
-  // Always reachable while signed in, or there would be no way to sign out.
-  const showSignIn = signedIn || !hideSignIn
   const wasSignedIn = useRef(signedIn)
   useEffect(() => {
     if (wasSignedIn.current === signedIn) return
@@ -774,29 +561,6 @@ export default function App({
     }, 1000)
     return () => clearInterval(id)
   }, [chatClosed])
-
-  useEffect(() => {
-    if (!active) return
-    document.title = phase.kind === 'playing' ? `${phase.stream.channel.author} - Slipstream` : 'Slipstream'
-  }, [phase, active])
-
-  useEffect(() => {
-    const info: Omit<TabInfo, 'avatar'> & { login: string | null } =
-      phase.kind === 'playing'
-        ? { label: phase.stream.channel.author, state: phase.stream.kind === 'vod' ? 'vod' : 'live', login: phase.stream.channel.login }
-        : phase.kind === 'resolving'
-          ? { label: phase.channel, state: 'loading', login: channel }
-          : phase.kind === 'error'
-            ? { label: channel ?? 'Error', state: 'error', login: channel }
-            : { label: profileLogin ?? 'New tab', state: 'idle', login: profileLogin }
-    const avatar = info.login ? (rows.find((r) => r.login === info.login)?.avatar ?? null) : null
-    onInfoRef.current?.({ label: info.label, state: info.state, avatar })
-  }, [phase, channel, profileLogin, rows])
-
-  // A new, empty tab is for typing a channel: put the cursor in the search box.
-  useEffect(() => {
-    if (tabBar && active && phase.kind === 'idle' && !profileLogin) inputRef.current?.focus()
-  }, [tabBar, active, phase.kind, profileLogin])
 
   // ----------------------------------------------------------- shortcuts
 
@@ -851,22 +615,21 @@ export default function App({
     seek,
     // A VOD has no live edge; L would jump to its last second.
     jumpLive: () => { if (!vodRef.current) jumpLive() },
-    toggleMute: () => setMuted((v) => !v),
+    toggleMute,
     toggleChat,
     // In theatre, B brings the favourites back the way the toolbar button does.
-    toggleRail: () => {
-      if (inTheatre) { toggleTheatre(); if (!railVisible) toggleRailVisible() } else toggleRailVisible()
-    },
+    toggleRail: layout.toggleRail,
     requestStop,
     toggleHud: () => setHudVisible((v) => !v),
     resetZoom,
     toggleTheatre: desktop ? toggleTheatre : undefined,
-    leaveTheatre: desktop && theatre ? toggleTheatre : undefined
+    leaveTheatre: desktop && layout.theatre ? toggleTheatre : undefined
   })
 
   // --------------------------------------------------------------- view
 
   const stream = phase.kind === 'playing' ? phase.stream : null
+  const vod = stream?.kind === 'vod'
   const browse = (raw: string): void => {
     const target = parseWatchInput(raw)
     if (!target || target.kind === 'vod') { void start(raw); return }
@@ -875,30 +638,19 @@ export default function App({
     setProfileLogin(target.login)
   }
 
-  const toggleChatPanel = (): void => {
-    if (!chatVisible) toggleChat()
-    if (chatVisible || chatCollapsed) toggleChatCollapsed()
-  }
-  const toggleRailVisible = (): void => setRailVisible((visible) => {
-    localStorage.setItem(RAIL_KEY, visible ? '0' : '1')
-    return !visible
-  })
   const isFavourite = channel !== null && favourites.includes(channel)
   const toggleFavourite = (): void => {
     if (channel) void mutateFavourites(isFavourite ? window.slipstream.favourites.remove : window.slipstream.favourites.add, channel)
   }
-  /** Theatre mode folds the favourites column away (desktop only). */
-  const inTheatre = desktop && theatre
-  const railShown = railVisible && !inTheatre
 
   const controls = (
     <Controls
       fullscreenTarget={stageRef}
-      theatre={theatre}
+      theatre={layout.theatre}
       onTheatre={desktop ? toggleTheatre : undefined}
       ready={phase.kind === 'playing'}
-      vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
-      storyboard={phase.kind === 'playing' ? phase.stream.video?.storyboard : null}
+      vod={vod}
+      storyboard={stream ? stream.video?.storyboard : null}
       playing={recording.kind === 'preparing' ? !!recording.resumeRequested : playing}
       onPlayPause={togglePlay}
       onStop={requestStop}
@@ -910,56 +662,36 @@ export default function App({
       recording={recording}
       volume={volume}
       muted={muted}
-      onVolume={(v) => {
-        setVolume(v)
-        if (v > 0) setMuted(false)
-      }}
-      onToggleMute={() => setMuted((v) => !v)}
+      onVolume={changeVolume}
+      onToggleMute={toggleMute}
       levels={levels}
       pinnedLabel={pinnedLabel}
       activeLevel={activeLevel}
-      onPick={(label) => {
-        pinnedRef.current = label
-        setPinnedLabel(label)
-        if (label === null) {
-          localStorage.removeItem(QUALITY_KEY)
-          playerRef.current?.setLevel(-1)
-        } else {
-          localStorage.setItem(QUALITY_KEY, label)
-          const match = levels.find((l) => l.label === label)
-          if (match) playerRef.current?.setLevel(match.index)
-        }
-      }}
+      onPick={pick}
     />
   )
-  const chatShown = !(chatCollapsed || !chatVisible)
 
   const menu = (
     <ChatMenu
       channel={channel}
-      favourite={channel !== null && favourites.includes(channel)}
-      onFavourite={() => {
-        if (channel) void mutateFavourites(
-          favourites.includes(channel) ? window.slipstream.favourites.remove : window.slipstream.favourites.add,
-          channel
-        )
-      }}
-      railVisible={railVisible}
-      onRail={toggleRailVisible}
-      showSignIn={showSignIn}
-      canSignIn={!!auth}
-      accountLabel={signedIn ? `Account: ${auth?.user?.display ?? 'Twitch'}` : 'Sign in to Twitch'}
-      onSignIn={() => setShowSignInSheet(true)}
+      favourite={isFavourite}
+      onFavourite={toggleFavourite}
+      railVisible={layout.railVisible}
+      onRail={layout.toggleRailVisible}
+      showSignIn={account.showSignIn}
+      canSignIn={!!account.auth}
+      accountLabel={signedIn ? `Account: ${account.auth?.user?.display ?? 'Twitch'}` : 'Sign in to Twitch'}
+      onSignIn={account.openSheet}
       onSignOut={signedIn ? () => void window.slipstream.auth.signOut().then(setAuth) : undefined}
       hudVisible={hudVisible}
       onHud={() => setHudVisible((visible) => !visible)}
-      collapsed={chatCollapsed || !chatVisible}
-      onCollapse={toggleChatPanel}
-      vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
+      collapsed={layout.chatFolded}
+      onCollapse={layout.toggleChatPanel}
+      vod={vod}
       synced={chatSync}
       onSync={toggleChatSync}
-      emotesOn={twitchEmotes || emoteProviders.length > 0}
-      onEmotes={() => setAllEmotes(!(twitchEmotes || emoteProviders.length > 0))}
+      emotesOn={emotesOn}
+      onEmotes={() => setAllEmotes(!emotesOn)}
       emoteBytes={emoteBytes}
       bytes={chatBytes}
       closed={chatClosed}
@@ -971,44 +703,21 @@ export default function App({
 
   return (
     <div
-      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${railShown ? '' : 'rail-hidden'} ${inTheatre ? 'is-theatre' : ''} ${railCollapsed ? 'rail-collapsed' : ''} ${chatCollapsed || !chatVisible ? 'chat-collapsed' : ''}`}
+      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${layout.railShown ? '' : 'rail-hidden'} ${inTheatre ? 'is-theatre' : ''} ${layout.railCollapsed ? 'rail-collapsed' : ''} ${layout.chatFolded ? 'chat-collapsed' : ''}`}
     >
-      <header className="titlebar">
-        {onHome && <button className="mobile-back" aria-label="Back to home" onClick={() => { stop(); onHome() }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h14" /></svg>
-        </button>}
-        <div className="wordmark">
-          <span className="dot" />
-          Slipstream
-        </div>
-
-        <SearchForm inputRef={inputRef} value={input} onChange={setInput} onSubmit={browse} />
-
-        {tabBar ? (
-          // Chrome-style: the panel toggles, then the menu. Favouriting lives in
-          // the channel info under (or, in theatre, over) the picture.
-          <div className="toolbar-actions">
-            <MoreAppsButton />
-            <button className={`toolbar-btn ${railShown ? 'is-on' : ''}`}
-              onClick={() => {
-                // In theatre mode the column is folded away; asking for it leaves theatre.
-                if (inTheatre) { toggleTheatre(); if (!railVisible) toggleRailVisible() } else toggleRailVisible()
-              }}
-              title={`${railShown ? 'Hide' : 'Show'} favourites  (B)`} aria-label="Show favourites" aria-pressed={railShown}>
-              <Rail size={18} />
-            </button>
-            <button className={`toolbar-btn ${chatShown ? 'is-on' : ''}`} onClick={toggleChatPanel}
-              title={`${chatShown ? 'Collapse' : 'Expand'} chat`} aria-label="Show chat" aria-pressed={chatShown}>
-              <ChatBubble size={18} />
-            </button>
-            <button className="toolbar-btn toolbar-help" onClick={() => openLink(HELP_ME_URL)}
-              title="Help me, on Peter’s Cave" aria-label="Help me, on Peter’s Cave">
-              <Heart size={18} />
-            </button>
-            {menu}
-          </div>
-        ) : <WindowControls />}
-      </header>
+      <Titlebar
+        onBack={onHome ? () => { stop(); onHome() } : undefined}
+        inputRef={inputRef}
+        search={input}
+        onSearch={setInput}
+        onSubmit={browse}
+        tabbed={!!tabBar}
+        railShown={layout.railShown}
+        onRail={layout.toggleRail}
+        chatShown={!layout.chatFolded}
+        onChat={layout.toggleChatPanel}
+        menu={menu}
+      />
 
       {/* With tabs, the top row is the browser-style tab strip and the window
           buttons; the wordmark and search sit in the row below it. */}
@@ -1023,34 +732,19 @@ export default function App({
         channels={rows}
         following={following}
         current={channel}
-        collapsed={railCollapsed}
-        onToggleCollapsed={toggleRailCollapsed}
+        collapsed={layout.railCollapsed}
+        onToggleCollapsed={layout.toggleRailCollapsed}
         onPick={(login) => void start(login)}
         onPickNewTab={onOpenInNewTab}
         onRemove={(login) => void mutateFavourites(window.slipstream.favourites.remove, login)}
         onAdd={(login) => void mutateFavourites(window.slipstream.favourites.add, login)}
       />
 
-      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}`} ref={stageRef}>
+      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}${cursorIdle ? ' is-idle' : ''}`} ref={stageRef}>
         {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
           favourites={favourites} onFavouritesChange={updateProfileFavourites}
           onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}
-        {stream && !desktop && (
-          <header className="now-playing">
-            {stream.kind === 'vod' ? (
-              <span className="vod-dot" title={vodAge(stream.video?.recordedAt)}>
-                vod
-              </span>
-            ) : (
-              <span className="live-dot">live</span>
-            )}
-            <span className="who" title={stream.channel.author}>{stream.channel.author}</span>
-            <span className="what" title={stream.channel.title ?? undefined}>
-              {stream.channel.category ? `${stream.channel.category} - ` : ''}
-              {stream.channel.title}
-            </span>
-          </header>
-        )}
+        {stream && !desktop && <NowPlaying stream={stream} />}
         {/* On desktop the area centres a box the exact shape of the picture, so the
             controls and the theatre card sit on the picture, not on black bars. */}
         <div className="video-area">
@@ -1109,8 +803,8 @@ export default function App({
         logRef={logRef}
         state={chatState}
         channel={channel}
-        collapsed={chatCollapsed || !chatVisible}
-        onToggleCollapsed={toggleChatPanel}
+        collapsed={layout.chatFolded}
+        onToggleCollapsed={layout.toggleChatPanel}
         showJump={showJump}
         onJump={() => listRef.current?.jumpToLatest()}
         closed={chatClosed}
@@ -1118,25 +812,21 @@ export default function App({
         vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
         vodState={vodChatState}
         signedIn={signedIn}
-        showSignIn={showSignIn}
+        showSignIn={account.showSignIn}
         canSend={canSend}
         onSend={(text) => chatRef.current?.say(text) ?? false}
-        onSignIn={() => setShowSignInSheet(true)}
+        onSignIn={account.openSheet}
       />
 
-      {showSignInSheet && auth && (
+      {account.sheetOpen && account.auth && (
         <SignIn
-          status={auth}
-          onClose={() => setShowSignInSheet(false)}
+          status={account.auth}
+          onClose={account.closeSheet}
           onSetClientId={(value) => void window.slipstream.auth.setClientId(value).then(setAuth)}
           onBegin={() => void window.slipstream.auth.begin().then(setAuth)}
           onCancel={() => void window.slipstream.auth.cancel().then(setAuth)}
           onSignOut={() => void window.slipstream.auth.signOut().then(setAuth)}
-          onHide={() => {
-            localStorage.setItem(HIDE_SIGNIN_KEY, '1')
-            setHideSignIn(true)
-            setShowSignInSheet(false)
-          }}
+          onHide={account.hide}
         />
       )}
     </div>
