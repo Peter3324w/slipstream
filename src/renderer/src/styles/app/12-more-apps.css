@@ -1,0 +1,287 @@
+/* More apps sheet (components/MoreApps.tsx), the same page as in Kinora. Cards sit on the page's own black
+   (--bg, as .tip-card does) and every tint comes from the theme's --accent,
+   so the page follows the theme and accent pickers. */
+.ma-sheet {
+  width: min(1040px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 26px 28px 28px;
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  border-radius: var(--panel-radius);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  animation: rise 0.18s var(--ease);
+}
+.ma-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.ma-head h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+.ma-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ma-h {
+  margin: 0 0 12px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 700;
+}
+.ma-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ma-id h3 {
+  margin: 0;
+}
+.ma-tagline {
+  margin: 0;
+}
+.ma-group {
+  margin-bottom: 28px;
+}
+.ma-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.ma-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--stroke);
+  background: var(--bg);
+  transition: border-color 0.18s, transform 0.18s;
+}
+/* The shine: a soft accent glow in the top-left corner, and a lit top edge
+   that fades out along the sides. Both brighten on hover. */
+.ma-card::before,
+.ma-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 0.25s;
+}
+.ma-card::before {
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 55%),
+    linear-gradient(180deg, rgb(var(--wash-rgb) / 0.035), transparent 45%);
+  opacity: 0.85;
+}
+.ma-card::after {
+  inset: -1px;
+  padding: 1px;
+  background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 55%, rgb(var(--wash-rgb) / 0.5)), transparent 38%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.45;
+}
+.ma-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--stroke));
+  transform: translateY(-2px);
+}
+.ma-card:hover::before,
+.ma-card:hover::after {
+  opacity: 1;
+}
+.ma-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ma-tile {
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgb(var(--wash-rgb) / 0.04);
+  border: 1px solid var(--stroke);
+}
+.ma-tile img {
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+}
+.ma-glyph {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+.ma-icon {
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
+.ma-id {
+  min-width: 0;
+  flex: 1;
+}
+.ma-id h3 {
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ma-platform {
+  font-size: 12px;
+  color: var(--muted);
+}
+/* The stage tag: plain text between two small stars, no box. */
+.ma-pill {
+  flex-shrink: 0;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+/* Out now glows green (the theme's --green, trial) and its stars twinkle, one after the other. */
+.ma-pill-out {
+  color: var(--green);
+  text-shadow:
+    0 0 6px color-mix(in srgb, var(--green) 70%, transparent),
+    0 0 14px color-mix(in srgb, var(--green) 40%, transparent);
+}
+.ma-pill-out .ma-spark {
+  opacity: 1;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--green) 80%, transparent));
+  animation: ma-twinkle 2.4s ease-in-out infinite;
+}
+.ma-pill-out .ma-spark:last-child {
+  animation-delay: 1.2s;
+}
+@keyframes ma-twinkle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.6) rotate(45deg);
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ma-pill-out .ma-spark {
+    animation: none;
+  }
+}
+.ma-spark {
+  width: 8px;
+  height: 8px;
+  opacity: 0.8;
+}
+.ma-tagline {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: calc(1.55em * 3);
+}
+.ma-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+.ma-offline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px 12px 16px;
+  margin-bottom: 22px;
+  border-radius: 12px;
+  border: 1px solid var(--stroke);
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--muted);
+}
+.ma-spin {
+  animation: ma-spin 0.9s linear infinite;
+}
+@keyframes ma-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ma-ghost::before,
+.ma-ghost::after {
+  display: none;
+}
+.ma-ghost {
+  height: 170px;
+  background: rgb(var(--wash-rgb) / 0.04);
+  animation: ma-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ma-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.ma-cave {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 20px 22px;
+  border-radius: var(--radius);
+  border: 1px solid var(--stroke);
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+}
+.ma-cave:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--stroke));
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+}
+.ma-cave strong {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 3px;
+}
+.ma-cave span span {
+  font-size: 12.5px;
+  color: var(--muted);
+}

@@ -36,6 +36,7 @@ import { ChatBubble, Heart, Rail } from './components/Icons'
 import { HELP_ME_URL, HELP_URL, openLink } from './onboarding/links'
 import { startTour } from './onboarding/Onboarding'
 import { StreamInfo } from './components/StreamInfo'
+import { MoreAppsButton } from './components/MoreApps'
 import { useFavourites } from './lib/useFavourites'
 import { useFollowing } from './lib/useFollowing'
 import { useShortcuts } from './lib/useShortcuts'
@@ -999,6 +1000,7 @@ export default function App({
               title={`${chatShown ? 'Collapse' : 'Expand'} chat`} aria-label="Show chat" aria-pressed={chatShown}>
               <ChatBubble size={18} />
             </button>
+            <MoreAppsButton />
             <button className="toolbar-btn toolbar-help" onClick={() => openLink(HELP_ME_URL)}
               title="Help me, on Peter’s Cave" aria-label="Help me, on Peter’s Cave">
               <Heart size={18} />

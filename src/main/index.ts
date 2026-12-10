@@ -26,6 +26,7 @@ import { TemporaryDvr } from './dvr'
 import { LiveArchiveBuffer } from './live-archive'
 import { addFavourite, listFavourites, removeFavourite, setFavouritesDir } from './favourites'
 import { initSupport, markWatched } from './support'
+import { initMoreApps } from './more-apps'
 import {
   accessToken,
   beginDeviceFlow,
@@ -477,6 +478,7 @@ if (!app.requestSingleInstanceLock()) {
     setEmoteCacheDir(app.getPath('userData'))
     setFavouritesDir(app.getPath('userData'))
     await initSupport(app.getPath('userData'))
+    initMoreApps()
 
     initAuth(
       app.getPath('userData'),

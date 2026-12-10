@@ -12,3 +12,4 @@
 @import './app/09-stream-info.css'; /* the channel info and the floating player controls */
 @import './app/10-multiview.css'; /* multi-view: up to nine streams in one tab */
 @import './app/11-onboarding.css'; /* the welcome card, the tour, the support card */
+@import './app/12-more-apps.css'; /* the More apps sheet */
