@@ -79,6 +79,16 @@ export class PauseRecording {
     return true
   }
 
+  /** A pause that could not even start a recording, such as one with no timestamp. */
+  fail(error: string): void {
+    if (this.state.kind === 'idle') this.change('failed', error)
+  }
+
+  /** A failed pause keeps nothing, so playing again dismisses its message and lets the next pause try again. */
+  clearFailure(): void {
+    if (this.state.kind === 'failed') void this.cancel()
+  }
+
   reportError(error: string): void {
     if (this.retained && this.state.error !== error) this.change('recording', error)
   }

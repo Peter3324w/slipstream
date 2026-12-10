@@ -650,6 +650,7 @@ export default function App({
         video.pause()
         return
       }
+      recordingRef.current?.clearFailure()
       playerRef.current?.retryRecordedLoading()
       setPlaying(true)
     }
@@ -661,7 +662,7 @@ export default function App({
       if (!coordinator || coordinator.state.kind !== 'idle') return
       const snapshot = playerRef.current?.pauseSnapshot()
       if (snapshot) coordinator.pause(snapshot)
-      else setRecording({ kind: 'failed', error: 'Could not save this pause: the stream did not provide a playback timestamp.' })
+      else coordinator.fail('Could not save this pause: the stream did not provide a playback timestamp.')
     }
     video.addEventListener('play', onPlay)
     video.addEventListener('playing', onPlaying)
