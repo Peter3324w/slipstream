@@ -16,7 +16,13 @@ export interface MoreAppsResult {
   apps: MoreApp[]
   source: 'live' | 'cache' | 'builtin'
   fetchedAt: number | null
+  /** The Cave couldn't be reached; this is the saved or built-in list. */
+  offline: boolean
+  /** A quick answer; a fresh list is on its way (ask with 'fresh'). */
+  stale: boolean
 }
+/** 'now' answers at once, 'fresh' waits for the running fetch, 'force' fetches again. */
+export type MoreAppsMode = 'now' | 'fresh' | 'force'
 export interface MoreAppsIo {
   fetch: (url: string, init?: { signal?: AbortSignal }) => Promise<Response>
   readCache: () => unknown
@@ -33,3 +39,4 @@ export function iconToData(svg: unknown): string | null
 export function cleanList(json: unknown, caveUrl?: string): MoreApp[] | null
 export function forPage(apps: MoreApp[], self: string): MoreApp[]
 export function loadMoreApps(self: string, io: MoreAppsIo, opts?: { force?: boolean }): Promise<MoreAppsResult>
+export function moreAppsSource(self: string, io: MoreAppsIo): { list(mode?: MoreAppsMode): Promise<MoreAppsResult>; warm(): Promise<MoreAppsResult> }

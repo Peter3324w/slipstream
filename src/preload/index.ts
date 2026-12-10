@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { MoreAppsResult } from '../shared/more-apps.mjs'
+import type { MoreAppsMode, MoreAppsResult } from '../shared/more-apps.mjs'
 import type {
   AppInfo,
   AuthStatus,
@@ -64,7 +64,7 @@ const api = {
 
   /** Peter's other apps, from the Cave (see main/more-apps.ts). */
   moreApps: {
-    list: (force?: boolean): Promise<MoreAppsResult> => ipcRenderer.invoke('moreApps:list', force)
+    list: (mode?: MoreAppsMode): Promise<MoreAppsResult> => ipcRenderer.invoke('moreApps:list', mode)
   },
 
   appInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),

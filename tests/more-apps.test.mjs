@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanList, forPage, loadMoreApps, iconToData, BUILTIN, FRESH_MS, CAVE_URL, CACHE_VERSION } from '../src/shared/more-apps.mjs'
+import { cleanList, forPage, loadMoreApps, moreAppsSource, iconToData, BUILTIN, FRESH_MS, CAVE_URL, CACHE_VERSION } from '../src/shared/more-apps.mjs'
 
 const entry = (slug, stage = 'out', extra = {}) => ({
   slug,
@@ -63,9 +63,9 @@ test('cleanList accepts a local Cave over http only for localhost', () => {
   assert.equal(cleanList({ apps: [entry('a', 'out', { page: 'http://peters-cave.vercel.app/apps/a' })] }), null)
 })
 
-test('forPage leaves this app out and puts Out now first', () => {
+test('forPage leaves this app and Coming soon out, and puts Out now first', () => {
   const list = forPage([entry('s', 'soon'), entry('me'), entry('b', 'beta'), entry('o')], 'me')
-  assert.deepEqual(list.map((a) => a.slug), ['o', 'b', 's'])
+  assert.deepEqual(list.map((a) => a.slug), ['o', 'b'])
 })
 
 test('a fresh cache is used without fetching', async () => {
@@ -79,7 +79,7 @@ test('a stale cache is refreshed, logos become data URLs, the cache is written',
   const t = io({ cache: { v: CACHE_VERSION, fetchedAt: 1_000_000_000 - FRESH_MS - 1, apps: [entry('playtime')] } })
   const r = await loadMoreApps('playtime', t)
   assert.equal(r.source, 'live')
-  assert.deepEqual(r.apps.map((a) => a.slug), ['myspoti', 'stilly'])
+  assert.deepEqual(r.apps.map((a) => a.slug), ['myspoti']) // Stilly is Coming soon: saved, not shown
   assert.match(r.apps[0].logoData, /^data:image\/svg\+xml;base64,/)
   assert.equal(t.written().apps.length, 3)
   // The page's own app needs no logo fetch.
@@ -114,4 +114,47 @@ test('icons become data URLs; anything that could run is dropped', () => {
 test('a cache from before icons is fetched again', async () => {
   const t = io({ cache: { fetchedAt: 1_000_000_000 - 1000, apps: [entry('playtime')] } })
   assert.equal((await loadMoreApps('x', t)).source, 'live')
+})
+
+test('offline is set only when the Cave could not be reached', async () => {
+  const fresh = { v: CACHE_VERSION, fetchedAt: 1_000_000_000 - 1000, apps: [entry('playtime')] }
+  assert.equal((await loadMoreApps('x', io({ cache: fresh }))).offline, false)
+  assert.equal((await loadMoreApps('x', io())).offline, false)
+  assert.equal((await loadMoreApps('x', io({ fail: true }))).offline, true)
+})
+
+test('the page gets an answer at once, without waiting on the network', async () => {
+  let release
+  const t = io()
+  const slow = t.fetch
+  t.fetch = (url) => (url.endsWith('/api/apps') ? new Promise((ok) => (release = () => ok(slow(url)))) : slow(url))
+  const src = moreAppsSource('x', t)
+  const first = await src.list()
+  assert.equal(first.source, 'builtin')
+  assert.equal(first.stale, true)
+  assert.equal(first.offline, false)
+  const fresh = src.list('fresh')
+  release()
+  const r = await fresh
+  assert.equal(r.source, 'live')
+  assert.equal(r.stale, false)
+})
+
+test('a fresh saved copy answers at once and starts no fetch', async () => {
+  const t = io({ cache: { v: CACHE_VERSION, fetchedAt: 1_000_000_000 - 1000, apps: [entry('playtime')] } })
+  const r = await moreAppsSource('x', t).list()
+  assert.equal(r.stale, false)
+  assert.equal(t.calls.length, 0)
+})
+
+test('callers share one fetch', async () => {
+  const t = io()
+  const src = moreAppsSource('x', t)
+  await Promise.all([src.list(), src.list('fresh'), src.warm()])
+  assert.equal(t.calls.filter((u) => u.endsWith('/api/apps')).length, 1)
+})
+
+test('the built-in list carries every logo, so a first run offline still looks right', () => {
+  for (const a of BUILTIN) assert.ok(a.logoData || a.iconData, a.slug)
+  assert.ok(BUILTIN.some((a) => a.stage === 'beta'))
 })
