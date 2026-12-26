@@ -6,7 +6,7 @@ import { Layers, Pause, Play, Volume, VolumeOff } from '../components/Icons'
 
 /*
  * One stream in the multi-view grid: a live channel or a past broadcast. No
- * chat and no pause recording; a small player (see Player's `small`) that by
+ * chat; a small player (see Player's `small`) that by
  * default picks the rendition the tile can show. Each tile is its own slot in
  * main, so streams (and a VOD's CDN access) never trip over each other.
  *

@@ -1,5 +1,5 @@
 /* Small helpers for App.tsx that hold no React state. */
-import type { DvrApi, ResolveResult } from '@shared/types'
+import type { ResolveResult } from '@shared/types'
 
 export function readFlag(key: string): boolean {
   try {
@@ -69,27 +69,11 @@ export function bridgeReady(): boolean {
 export interface TabBridge {
   resolve: (input: string) => Promise<ResolveResult>
   release: () => Promise<void>
-  /** Undefined where there is no temporary recording (the mobile app). */
-  dvr: () => DvrApi | undefined
 }
 
 export function tabBridge(slot: string): TabBridge {
   return {
     resolve: (input) => window.slipstream.resolve(input, slot),
-    release: () => window.slipstream.release(slot),
-    dvr: () => {
-      const api = window.slipstream.dvr
-      if (!api) return undefined
-      return {
-        // Main's own words, without Electron's "Error invoking remote method" wrapper.
-        start: (rendition, programDateTime) => api.start(rendition, programDateTime, slot).catch((error: unknown) => {
-          const message = error instanceof Error ? error.message : String(error)
-          throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''))
-        }),
-        status: () => api.status(slot),
-        position: (mediaSeconds) => api.position(mediaSeconds, slot),
-        stop: () => api.stop(slot)
-      }
-    }
+    release: () => window.slipstream.release(slot)
   }
 }

@@ -17,8 +17,6 @@ interface Props {
   storyboard?: Storyboard | null
   onSeek: (time: number) => void
   onJumpLive: () => void
-  /** A local recording edge is never the remote live edge. */
-  recording?: boolean
 }
 
 function clock(seconds: number): string {
@@ -66,8 +64,7 @@ export function DvrBar({
   vod,
   storyboard,
   onSeek,
-  onJumpLive,
-  recording = false
+  onJumpLive
 }: Props): React.JSX.Element {
   const track = useRef<HTMLDivElement>(null)
   const [preview, setPreview] = useState<number | null>(null)
@@ -185,12 +182,12 @@ export function DvrBar({
         </span>
       ) : (
         <button
-          className={`dvr-time dvr-live ${!recording && behind < 5 ? 'is-live' : ''}`}
+          className={`dvr-time dvr-live ${behind < 5 ? 'is-live' : ''}`}
           onClick={onJumpLive}
-          disabled={!recording && (disabled || behind < 5)}
+          disabled={disabled || behind < 5}
           title="Jump to the live edge  (L)"
         >
-          {recording ? 'Jump Live' : disabled ? '--:--' : behind < 5 ? 'LIVE' : `-${clock(behind)}`}
+          {disabled ? '--:--' : behind < 5 ? 'LIVE' : `-${clock(behind)}`}
         </button>
       )}
     </div>
