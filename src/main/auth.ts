@@ -168,11 +168,13 @@ export async function restoreSession(): Promise<void> {
     const raw = await readFile(tokenPath())
     const parsed = JSON.parse(crypto.decrypt(raw)) as StoredTokens
     tokens = parsed
-    // Refresh eagerly if it is close to expiry, so the first send does not fail.
-    if (parsed.expiresAt - Date.now() < 10 * 60_000) await refresh()
   } catch {
     tokens = null
+    return
   }
+  // Refresh eagerly if it is close to expiry, so the first send does not fail.
+  // Offline at launch is fine: the session stays, and the next use retries.
+  if (tokens.expiresAt - Date.now() < 10 * 60_000) await refresh()
 }
 
 // ------------------------------------------------------------------ http
@@ -189,7 +191,7 @@ async function form(url: string, fields: Record<string, string>): Promise<unknow
     // Twitch answers the device grant with {status, message}, not the RFC's
     // {error}. Poll states arrive as the message, so both are checked.
     const reason = String(body.message ?? body.error ?? res.status)
-    throw Object.assign(new Error(reason), { reason })
+    throw Object.assign(new Error(reason), { reason, status: res.status })
   }
   return body
 }
@@ -318,8 +320,24 @@ export function cancelDeviceFlow(): void {
 
 // -------------------------------------------------------------- lifetime
 
-export async function refresh(): Promise<boolean> {
+/**
+ * One refresh at a time. Twitch refresh tokens are single use: two callers
+ * refreshing together (chat connecting while the follows poll runs) would
+ * send the same token twice, Twitch would reject the second, and that
+ * rejection used to sign the user out.
+ */
+let refreshing: Promise<boolean> | null = null
+
+export function refresh(): Promise<boolean> {
+  refreshing ??= doRefresh().finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
+async function doRefresh(): Promise<boolean> {
   if (!tokens?.refreshToken || !clientId) return false
+  const used = tokens.refreshToken
   try {
     const body = (await form(TOKEN_URL, {
       client_id: clientId,
@@ -334,7 +352,14 @@ export async function refresh(): Promise<boolean> {
       expiresAt: Date.now() + (body.expires_in ?? 3600) * 1000
     })
     return true
-  } catch {
+  } catch (err) {
+    // No answer (offline, a timeout, Twitch down) says nothing about the
+    // session: keep it and try again on the next use. Only Twitch refusing
+    // the token itself (400 invalid / 401) ends it.
+    const httpStatus = (err as { status?: number }).status
+    if (httpStatus !== 400 && httpStatus !== 401) return false
+    // Signed out or in again meanwhile: that newer session is not this one.
+    if (tokens?.refreshToken !== used) return tokens !== null
     // A refresh token Twitch will not honour is worse than none: it makes every
     // later call fail silently. Drop the session and ask for a fresh sign-in.
     await clearTokens()
@@ -377,7 +402,8 @@ export async function followedLive(): Promise<string[] | null> {
 export async function accessToken(): Promise<{ token: string; login: string } | null> {
   if (!tokens) return null
   if (tokens.expiresAt - Date.now() < 5 * 60_000) {
-    if (!(await refresh())) return null
+    // A failed refresh still leaves a token that has not lapsed yet usable.
+    if (!(await refresh()) && (!tokens || tokens.expiresAt <= Date.now())) return null
   }
   return tokens ? { token: tokens.accessToken, login: tokens.user.login } : null
 }
@@ -412,6 +438,7 @@ export function __reset(): void {
   clientId = null
   tokens = null
   persistent = true
+  refreshing = null
   polling = null
   pendingInfo = null
   lastError = null

@@ -480,10 +480,21 @@ if (!app.requestSingleInstanceLock()) {
     await initSupport(app.getPath('userData'))
     initMoreApps()
 
+    let lastAuthState: AuthStatus['state'] | null = null
     initAuth(
       app.getPath('userData'),
       (status) => {
         for (const win of BrowserWindow.getAllWindows()) win.webContents.send('auth:changed', status)
+        // Approving the code happens in the browser; once Twitch accepts it,
+        // bring Slipstream back to the front instead of leaving the user there.
+        if (status.state === 'signed_in' && lastAuthState === 'pending') {
+          const win = BrowserWindow.getAllWindows()[0]
+          if (win) {
+            if (win.isMinimized()) win.restore()
+            win.focus()
+          }
+        }
+        lastAuthState = status.state
       },
       {
         isAvailable: () => safeStorage.isEncryptionAvailable(),
