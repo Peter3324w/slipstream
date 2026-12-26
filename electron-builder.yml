@@ -10,6 +10,17 @@ directories:
 files:
   - out/**/*
   - package.json
+  # Everything the app runs is bundled into out/. Without this, the production
+  # dependencies were copied in as well, including the Android project under
+  # @capacitor/android, whose deepest files sit at 254 characters once
+  # installed. The uninstaller moves every file into a temp folder first;
+  # past 260 characters that move fails, so updating over such an install
+  # stopped with "Slipstream cannot be closed" (the 0.1.0 -> 0.1.0 install on
+  # 2026-12-26).
+  - "!node_modules/**"
+  # The Android web build (Capacitor's webDir) and the test bundles also land in out/.
+  - "!out/mobile/**"
+  - "!out/*.mjs"
 
 # Use the Electron already extracted into node_modules rather than making
 # electron-builder fetch its own copy. The release-asset CDN is unroutable on
