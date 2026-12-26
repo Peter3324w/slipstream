@@ -1,30 +1,25 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useState } from 'react'
 import type { VodSummary } from '@shared/types'
 import { ago, length } from './VodList'
 
 /*
  * The channel's three latest past broadcasts, under the player card while a
- * stream plays. They used to appear only in whatever height the card left
- * over, so a wide player (chat or rail folded) that filled the window hid
- * them. Now the stage makes room: onShown tells App, which adds .has-vods to
- * the stage and the card shrinks by the row's height (09-stream-info.css).
+ * stream plays. The player never shrinks for them: they are a scroll away in
+ * .stage-scroll, with just the heading showing below the card at rest
+ * (09-stream-info.css).
  */
 
 interface Props {
   login: string
   /** The broadcast being watched, if it is one: not offered again. */
   exclude?: string
-  stageRef: RefObject<HTMLElement | null>
   onPick: (id: string) => void
-  /** Whether the row is on screen, so the stage can leave room for it. */
-  onShown: (shown: boolean) => void
 }
 
 const SHOWN = 3
 
-export function StageVods({ login, exclude, stageRef, onPick, onShown }: Props): React.JSX.Element | null {
+export function StageVods({ login, exclude, onPick }: Props): React.JSX.Element | null {
   const [rows, setRows] = useState<VodSummary[]>([])
-  const [stageHeight, setStageHeight] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -37,26 +32,11 @@ export function StageVods({ login, exclude, stageRef, onPick, onShown }: Props):
     }
   }, [login])
 
-  useEffect(() => {
-    const stage = stageRef.current
-    if (!stage) return
-    const measure = (): void => setStageHeight(stage.offsetHeight)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(stage)
-    return () => observer.disconnect()
-  }, [stageRef])
-
   const shown = rows.filter((v) => v.id !== exclude).slice(0, SHOWN)
-  const visible = shown.length > 0
-  useEffect(() => {
-    onShown(visible)
-  }, [visible, onShown])
-  useEffect(() => () => onShown(false), [onShown])
-  if (!visible) return null
+  if (!shown.length) return null
 
   return (
-    <section className="stage-vods" style={{ '--stage-h': `${stageHeight}px` } as React.CSSProperties} aria-label="Past broadcasts">
+    <section className="stage-vods" aria-label="Past broadcasts">
       <h2 className="stage-vods-head">Past broadcasts</h2>
       <div className="stage-vods-row">
         {shown.map((v) => (

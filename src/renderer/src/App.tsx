@@ -100,8 +100,6 @@ export default function App({
   const [channel, setChannel] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [stopRequested, setStopRequested] = useState(false)
-  /** The past broadcasts row is under the card: the stage leaves room for it. */
-  const [vodsShown, setVodsShown] = useState(false)
   const { levels, setLevels, activeLevel, setActiveLevel, pinnedLabel, setPinnedLabel, pinnedRef, pick } = useQuality(playerRef)
   const [playing, setPlaying] = useState(false)
   // Desktop: the mouse fades off a playing picture after 4 s of rest.
@@ -614,6 +612,60 @@ export default function App({
     />
   )
 
+  const stage = (
+    <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}${cursorIdle ? ' is-idle' : ''}`} ref={stageRef}>
+      {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
+        favourites={favourites} onFavouritesChange={updateProfileFavourites}
+        onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}
+      {stream && !desktop && <NowPlaying stream={stream} />}
+      {/* On desktop the area centres a box the exact shape of the picture, so the
+          controls and the theatre card sit on the picture, not on black bars. */}
+      <div className="video-area">
+      <div className="video-wrap" ref={wrapRef}>
+        <video ref={videoRef} playsInline />
+        {zoom.scale > 1 && (
+          <button className="zoom-badge" onClick={zoom.reset} title="Reset zoom  (0)">
+            {zoom.scale.toFixed(1)}x
+            <span>Reset</span>
+          </button>
+        )}
+        {phase.kind === 'idle' && <Placeholder kind="idle" />}
+        {phase.kind === 'resolving' && (
+          <Placeholder kind="resolving" channel={phase.channel} onCancel={cancel} />
+        )}
+        {phase.kind === 'error' && (
+          <Placeholder
+            kind="error"
+            reason={phase.reason}
+            message={phase.message}
+            onRetry={channel ? () => void start(channel) : undefined}
+            login={channel ?? undefined}
+            onPickVod={(id) => void start(`videos/${id}`)}
+            favourites={favourites}
+            onFavouritesChange={updateProfileFavourites}
+          />
+        )}
+        {hudVisible && <MemoryHud />}
+        {desktop && controls}
+      </div>
+      </div>
+      {/* Theatre: the card hangs from the player's top edge, not the picture's. */}
+      {desktop && stream && inTheatre && (
+        <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} />
+      )}
+      {desktop && stream && !inTheatre && (
+        <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} />
+      )}
+
+      {!desktop && controls}
+      <StopConfirmation
+        open={stopRequested}
+        onCancel={() => setStopRequested(false)}
+        onConfirm={stop}
+      />
+    </main>
+  )
+
   return (
     <div
       className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${layout.railShown ? '' : 'rail-hidden'} ${inTheatre ? 'is-theatre' : ''} ${layout.railCollapsed ? 'rail-collapsed' : ''} ${layout.chatFolded ? 'chat-collapsed' : ''}`}
@@ -653,62 +705,16 @@ export default function App({
         onAdd={(login) => void mutateFavourites(window.slipstream.favourites.add, login)}
       />
 
-      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}${cursorIdle ? ' is-idle' : ''}${vodsShown && !inTheatre ? ' has-vods' : ''}`} ref={stageRef}>
-        {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
-          favourites={favourites} onFavouritesChange={updateProfileFavourites}
-          onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}
-        {stream && !desktop && <NowPlaying stream={stream} />}
-        {/* On desktop the area centres a box the exact shape of the picture, so the
-            controls and the theatre card sit on the picture, not on black bars. */}
-        <div className="video-area">
-        <div className="video-wrap" ref={wrapRef}>
-          <video ref={videoRef} playsInline />
-          {zoom.scale > 1 && (
-            <button className="zoom-badge" onClick={zoom.reset} title="Reset zoom  (0)">
-              {zoom.scale.toFixed(1)}x
-              <span>Reset</span>
-            </button>
+      {/* Desktop: the player fills the column and the past broadcasts sit below
+          it, a scroll away; only their heading shows at rest. */}
+      {desktop ? (
+        <div className="stage-scroll">
+          {stage}
+          {!inTheatre && !profileLogin && stream && (
+            <StageVods login={stream.channel.login} exclude={stream.video?.id} onPick={(id) => void start(`videos/${id}`)} />
           )}
-          {phase.kind === 'idle' && <Placeholder kind="idle" />}
-          {phase.kind === 'resolving' && (
-            <Placeholder kind="resolving" channel={phase.channel} onCancel={cancel} />
-          )}
-          {phase.kind === 'error' && (
-            <Placeholder
-              kind="error"
-              reason={phase.reason}
-              message={phase.message}
-              onRetry={channel ? () => void start(channel) : undefined}
-              login={channel ?? undefined}
-              onPickVod={(id) => void start(`videos/${id}`)}
-              favourites={favourites}
-              onFavouritesChange={updateProfileFavourites}
-            />
-          )}
-          {hudVisible && <MemoryHud />}
-          {desktop && controls}
         </div>
-        </div>
-        {/* Theatre: the card hangs from the player's top edge, not the picture's. */}
-        {desktop && stream && inTheatre && (
-          <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} />
-        )}
-        {desktop && stream && !inTheatre && (
-          <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} />
-        )}
-
-        {!desktop && controls}
-        <StopConfirmation
-          open={stopRequested}
-          onCancel={() => setStopRequested(false)}
-          onConfirm={stop}
-        />
-      </main>
-
-      {desktop && !inTheatre && !profileLogin && stream && (
-        <StageVods login={stream.channel.login} exclude={stream.video?.id} stageRef={stageRef}
-          onPick={(id) => void start(`videos/${id}`)} onShown={setVodsShown} />
-      )}
+      ) : stage}
 
       <ChatPane
         menu={tabBar ? null : menu}
