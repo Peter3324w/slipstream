@@ -107,6 +107,8 @@ export default function App({
   const [channel, setChannel] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
   const [stopRequested, setStopRequested] = useState(false)
+  /** The past broadcasts row is under the card: the stage leaves room for it. */
+  const [vodsShown, setVodsShown] = useState(false)
   const { levels, setLevels, activeLevel, setActiveLevel, pinnedLabel, setPinnedLabel, pinnedRef, pick } = useQuality(playerRef)
   const [playing, setPlaying] = useState(false)
   // Desktop: the mouse fades off a playing picture after 4 s of rest.
@@ -740,7 +742,7 @@ export default function App({
         onAdd={(login) => void mutateFavourites(window.slipstream.favourites.add, login)}
       />
 
-      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}${cursorIdle ? ' is-idle' : ''}`} ref={stageRef}>
+      <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}${cursorIdle ? ' is-idle' : ''}${vodsShown && !inTheatre ? ' has-vods' : ''}`} ref={stageRef}>
         {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
           favourites={favourites} onFavouritesChange={updateProfileFavourites}
           onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}
@@ -795,7 +797,7 @@ export default function App({
 
       {desktop && !inTheatre && !profileLogin && stream && (
         <StageVods login={stream.channel.login} exclude={stream.video?.id} stageRef={stageRef}
-          onPick={(id) => void start(`videos/${id}`)} />
+          onPick={(id) => void start(`videos/${id}`)} onShown={setVodsShown} />
       )}
 
       <ChatPane

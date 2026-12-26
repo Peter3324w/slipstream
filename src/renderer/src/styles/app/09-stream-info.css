@@ -58,6 +58,10 @@
   /* The stage keeps its black, bordered container around the picture and
      the info bar. */
 }
+/* The past broadcasts row (StageVods) sits below the card: heading, one row
+   of 63px thumbnails and the gaps, about 136px. The card gives that up, so
+   the row is there however wide the player is. */
+.stage.is-desktop.has-vods { --stage-max: calc(100vh - 104px - 136px); }
 .stage.is-desktop.is-theatre,
 .stage.is-desktop.no-video,
 .stage.is-desktop:fullscreen {
