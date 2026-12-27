@@ -12,9 +12,10 @@ export function isVideoHost(url: URL): boolean {
   return url.protocol === 'https:' && (url.hostname.endsWith('.ttvnw.net') || url.hostname.endsWith('.cloudfront.net'))
 }
 
+/** The host goes in the path, so a VOD playlist's relative segment names still resolve. */
 function relayed(input: string | URL): string | URL {
   const url = new URL(input, location.href)
-  return isVideoHost(url) ? `${RELAY_PATH}?url=${encodeURIComponent(url.href)}` : input
+  return isVideoHost(url) ? `${RELAY_PATH}/${url.host}${url.pathname}${url.search}` : input
 }
 
 export function installDevRelay(): void {

@@ -15,7 +15,7 @@ const twitchRelay: Plugin = {
   configureServer(server) {
     server.middlewares.use(RELAY_PATH, (req, res) => {
       const relay = async (): Promise<void> => {
-        const target = new URL(new URL(req.url ?? '', 'http://localhost').searchParams.get('url') ?? '')
+        const target = new URL(`https:/${req.url ?? ''}`)
         if (req.method !== 'GET' || !isVideoHost(target)) {
           res.writeHead(403).end()
           return
