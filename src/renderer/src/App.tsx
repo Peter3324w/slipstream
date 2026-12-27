@@ -28,6 +28,7 @@ import { ChannelProfile } from './components/ChannelProfile'
 import { WindowControls } from './components/WindowControls'
 import { Titlebar } from './components/Titlebar'
 import type { PlayerView } from './player/playerView'
+import { useVodResume, vodResumeAt } from './player/useVodResume'
 import { StreamInfo } from './components/StreamInfo'
 import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, withTimeout, writeFlag } from './lib/appHelpers'
 import { HELP_URL, openLink } from './onboarding/links'
@@ -232,7 +233,7 @@ export default function App({
     }
 
     setPhase({ kind: 'playing', stream: result.stream })
-    playerRef.current?.load(result.stream.masterPlaylist)
+    playerRef.current?.load(result.stream.masterPlaylist, vodResumeAt(result.stream.video?.id))
     syncRef.current?.reset()
     // Drop the previous channel's emote table. Until the new one arrives this
     // would otherwise render channel A's emotes inside channel B's chat.
@@ -544,6 +545,7 @@ export default function App({
 
   const stream = phase.kind === 'playing' ? phase.stream : null
   const vod = stream?.kind === 'vod'
+  useVodResume(videoRef, stream?.video?.id)
   const browse = (raw: string): void => {
     const target = parseWatchInput(raw)
     if (!target || target.kind === 'vod') { void start(raw); return }

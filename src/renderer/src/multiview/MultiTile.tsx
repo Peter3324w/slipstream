@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ResolvedStream } from '@shared/types'
 import { Player, type QualityLevel } from '../player/hls'
+import { useVodResume, vodResumeAt } from '../player/useVodResume'
 import { bridgeReady, RESOLVE_TIMEOUT_MS, tabBridge, withTimeout } from '../lib/appHelpers'
 import { Layers, Pause, Play, Volume, VolumeOff } from '../components/Icons'
 
@@ -53,6 +54,7 @@ export function MultiTile({
   const [menu, setMenu] = useState<'quality' | null>(null)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState({ current: 0, duration: 0 })
+  useVodResume(videoRef, stream?.video?.id)
   const onStateRef = useRef(onState)
   useEffect(() => {
     onStateRef.current = onState
@@ -92,9 +94,9 @@ export function MultiTile({
         setError(null)
         const vod = result.stream.kind === 'vod'
         onStateRef.current(vod ? 'vod' : 'live')
-        // From the start: a broadcast still being recorded would otherwise open
+        // Where it was left, or from the start: a broadcast still being recorded would otherwise open
         // at its newest second, like live.
-        player.load(result.stream.masterPlaylist, vod ? (resumeAt ?? 0) : undefined)
+        player.load(result.stream.masterPlaylist, vod ? (resumeAt ?? vodResumeAt(result.stream.video?.id) ?? 0) : undefined)
       } catch (err) {
         fail(err instanceof Error ? err.message : String(err))
       }
