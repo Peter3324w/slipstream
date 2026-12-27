@@ -80,7 +80,7 @@ export function MultiTile({
       onLevelSwitch: setActiveLevel,
       onError: fail,
       // Signed URLs expire; fetch fresh ones. A VOD picks up where it was.
-      onStale: () => { if (alive) void resolve(video.currentTime) }
+      onStale: () => { if (alive) void resolve(video.currentTime || undefined) }
     }, true)
     playerRef.current = player
 
@@ -94,8 +94,8 @@ export function MultiTile({
         setError(null)
         const vod = result.stream.kind === 'vod'
         onStateRef.current(vod ? 'vod' : 'live')
-        // Where it was left, or from the start: a broadcast still being recorded would otherwise open
-        // at its newest second, like live.
+        // Where it was left, or from the start: a broadcast still being recorded
+        // would otherwise open at its newest second, like live.
         player.load(result.stream.masterPlaylist, vod ? (resumeAt ?? vodResumeAt(result.stream.video?.id) ?? 0) : undefined)
       } catch (err) {
         fail(err instanceof Error ? err.message : String(err))

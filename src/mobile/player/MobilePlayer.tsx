@@ -28,7 +28,7 @@ export function MobilePlayer(view: PlayerView): React.JSX.Element {
   if (stream) return <Watching key={stream.video?.id ?? stream.channel.login} view={view} stream={stream} onShrink={shrink} />
   // Loading, offline or failed: App draws the message, this is the way out.
   return <div className="mp is-waiting">
-    <button className="mp-button" aria-label="Leave the stream" onClick={onLeave}><ChevronDown /></button>
+    <button className="mp-button" data-back aria-label="Leave the stream" onClick={onLeave}><ChevronDown /></button>
   </div>
 }
 
@@ -41,6 +41,7 @@ function Watching({ view, stream, onShrink }: {
   const [optionsOpen, setOptionsOpen] = useState(false)
   const autoHide = useRef<AutoHide | null>(null)
   const landscape = useOrientation() === 'landscape'
+  const turnsBack = landscape && canTurn()
   const summary = useSummary(stream.channel.login)
 
   useEffect(() => {
@@ -88,8 +89,8 @@ function Watching({ view, stream, onShrink }: {
       <div className="mp-controls">
         <div className="mp-row">
           {/* One step down each time: sideways to upright, upright to the pop-up. */}
-          <button className="mp-button" aria-label={landscape ? 'Back to portrait' : 'Shrink to the pop-up player'}
-            onClick={landscape && canTurn() ? () => void turnPhone('portrait') : onShrink}><ChevronDown /></button>
+          <button className="mp-button" data-back aria-label={turnsBack ? 'Back to portrait' : 'Shrink to the pop-up player'}
+            onClick={turnsBack ? () => void turnPhone('portrait') : onShrink}><ChevronDown /></button>
           <span className="mp-space" />
           <button className="mp-button" aria-label="Quality and chat options" onClick={() => setOptionsOpen(true)}><Options /></button>
         </div>

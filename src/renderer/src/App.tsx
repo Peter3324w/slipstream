@@ -378,7 +378,8 @@ export default function App({
           return
         }
       } else {
-        playerRef.current?.load(result.stream.masterPlaylist, videoRef.current?.currentTime ?? 0)
+        // Zero means it expired before it ever started, so the saved place still stands.
+        playerRef.current?.load(result.stream.masterPlaylist, videoRef.current?.currentTime || vodResumeAt(target.id) || 0)
       }
       setPhase({ kind: 'playing', stream: result.stream })
     } else {

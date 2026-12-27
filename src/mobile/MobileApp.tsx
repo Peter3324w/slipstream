@@ -12,6 +12,13 @@ import { PopupContext } from './player/popup'
 import { freeRotation } from './player/rotation'
 import { useOrientation } from './useOrientation'
 
+declare global {
+  interface Window {
+    /** Goes one step back. False when there was nowhere to go. */
+    slipstreamBack?: () => boolean
+  }
+}
+
 type Tab = 'home' | 'favourites' | 'appearance'
 const SEARCH_USED_KEY = 'slipstream.mobileSearchUsed'
 
@@ -61,6 +68,22 @@ export function MobileApp(): React.JSX.Element {
     popped, shrink: () => setPopped(true), expand: () => setPopped(false)
   }), [popped])
   const play = (target: string): void => { setWatch(target); setPopped(false) }
+
+  // Android's Back button. MainActivity asks this first, and puts the app in the
+  // background when there is nothing left here to go back from.
+  useEffect(() => {
+    window.slipstreamBack = () => {
+      const sheet = document.querySelector<HTMLDialogElement>('dialog[open]')
+      if (sheet) sheet.close()
+      // The player's own way back, whichever it is showing: the down arrow.
+      else if (watchingFull) document.querySelector<HTMLButtonElement>('[data-back]')?.click()
+      else if (tab !== 'home') setTab('home')
+      else if (profileLogin) setProfileLogin(null)
+      else return false
+      return true
+    }
+    return () => { delete window.slipstreamBack }
+  }, [watchingFull, tab, profileLogin])
 
   const focusSearch = (): void => {
     // Mount the input before focusing it, still within the user's tap so the
