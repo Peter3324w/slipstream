@@ -115,6 +115,32 @@
 .mp-favourite { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--card-2); }
 .mp-favourite.is-on { color: var(--accent); }
 
+/* -------------------------------------------------------- pop-up player */
+
+/* The same box, small and floating over the home screen, in a corner clear of
+   the header and the navigation bar. */
+.mobile-player[data-orientation='popup'] {
+  position: fixed; z-index: 40;
+  right: calc(12px + env(safe-area-inset-right)); bottom: calc(104px + env(safe-area-inset-bottom));
+  width: min(56vw, 240px); height: auto; aspect-ratio: 16 / 9;
+  border-radius: 14px; overflow: hidden; touch-action: none;
+  box-shadow: 0 0 0 1px var(--stroke), 0 12px 32px rgb(0 0 0 / 55%);
+}
+.mobile-player[data-orientation='popup'][data-corner$='left'] { right: auto; left: calc(12px + env(safe-area-inset-left)); }
+.mobile-player[data-orientation='popup'][data-corner^='top'] { bottom: auto; top: calc(70px + env(safe-area-inset-top)); }
+.mobile-player[data-orientation='popup'] .app { height: 100%; padding: 0; grid-template-rows: minmax(0, 1fr); grid-template-areas: "stage"; }
+.mobile-player[data-orientation='popup'] .chat { display: none; }
+/* A message has no room here; the window says to open it instead. */
+.mobile-player[data-orientation='popup'] :is(.placeholder, .channel-profile-overlay) > * { display: none; }
+
+.mp-popup { position: absolute; inset: 0; z-index: 20; color: #fff; }
+.mp-popup-open { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 13px; font-weight: 600; color: var(--text); }
+.mp-popup .mp-button { position: absolute; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 80%)); }
+.mp-popup-play { left: 0; bottom: 0; }
+.mp-popup-close { right: 0; top: 0; }
+/* Room to scroll the last items out from under it. */
+.mobile-shell.has-popup .mobile-content { padding-bottom: 180px; }
+
 /* --------------------------------------------------------------- options */
 
 .mp-sheet { width: 100%; max-width: 480px; max-height: 80dvh; margin: auto auto 0; padding: 0; border: 1px solid var(--stroke); border-bottom: 0; border-radius: 20px 20px 0 0; background: var(--surface); color: var(--text); overflow-y: auto; }

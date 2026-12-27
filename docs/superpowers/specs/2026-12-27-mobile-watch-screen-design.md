@@ -17,14 +17,16 @@ for a small screen.
   leaves over, with a readable minimum. A button hides and shows chat.
 - **Controls:** a tap on the picture shows them over it, a second tap hides
   them, and they fade after 3 seconds. An open menu or a drag keeps them up.
-  - Top: `v` (leave the stream), gear (quality and chat options).
+  - Top: `v` (shrink to the pop-up player), gear (quality and chat options).
   - Centre: back 10s, play/pause, forward 10s.
-  - Bottom: live time and viewers, sound, chat toggle (landscape), fullscreen.
+  - Bottom: live time and viewers, sound, chat toggle (landscape), rotate.
   - The seek bar runs along the bottom edge, for live rewind and for VODs.
 - **Info panel:** picture, name, title, game and the favourite heart, shown and
   hidden with the controls. Portrait: directly under the video, over the top of
   chat. Landscape: over the bottom of the video. The picture never resizes.
-- `v` replaces both Back and Stop, with no confirmation.
+- `v` shrinks the stream to a floating window over the home screen (changed
+  2026-12-28). Tap it to return, drag it to any corner, X to stop, with no
+  confirmation.
 - Loading, offline and error screens keep a visible `v`.
 
 ## Constraints

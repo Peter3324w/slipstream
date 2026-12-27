@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { ResolvedStream } from '@shared/types'
 import { DvrBar } from '../../renderer/src/components/DvrBar'
 import { ChatBubble, Heart, Pause, Play, Viewers, Volume, VolumeOff } from '../../renderer/src/components/Icons'
 import { recorded, Uptime, useSummary } from '../../renderer/src/components/StreamInfo'
-import { displayBridge } from '../../renderer/src/player/display'
 import type { PlayerView } from '../../renderer/src/player/playerView'
 import { createAutoHide, type AutoHide } from '../autoHide'
 import { compactCount } from '../format'
 import { useOrientation } from '../useOrientation'
 import { ChevronDown, Options, Rotate, Skip } from './icons'
 import { PlayerOptions } from './PlayerOptions'
+import { PopupContext } from './popup'
+import { PopupPlayer } from './PopupPlayer'
+import { canTurn, turnPhone } from './rotation'
 
 const HIDE_AFTER_MS = 3000
 
@@ -21,20 +23,25 @@ const HIDE_AFTER_MS = 3000
  */
 export function MobilePlayer(view: PlayerView): React.JSX.Element {
   const { stream, onLeave } = view
-  if (stream) return <Watching key={stream.video?.id ?? stream.channel.login} view={view} stream={stream} />
+  const { popped, shrink, expand } = useContext(PopupContext)
+  if (popped) return <PopupPlayer view={view} onExpand={expand} />
+  if (stream) return <Watching key={stream.video?.id ?? stream.channel.login} view={view} stream={stream} onShrink={shrink} />
   // Loading, offline or failed: App draws the message, this is the way out.
   return <div className="mp is-waiting">
     <button className="mp-button" aria-label="Leave the stream" onClick={onLeave}><ChevronDown /></button>
   </div>
 }
 
-function Watching({ view, stream }: { view: PlayerView; stream: ResolvedStream }): React.JSX.Element {
+function Watching({ view, stream, onShrink }: {
+  view: PlayerView
+  stream: ResolvedStream
+  onShrink: () => void
+}): React.JSX.Element {
   const [visible, setVisible] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
   const autoHide = useRef<AutoHide | null>(null)
   const landscape = useOrientation() === 'landscape'
   const summary = useSummary(stream.channel.login)
-  const bridge = displayBridge()
 
   useEffect(() => {
     const controls = createAutoHide({ hideAfterMs: HIDE_AFTER_MS, onChange: setVisible })
@@ -80,7 +87,7 @@ function Watching({ view, stream }: { view: PlayerView; stream: ResolvedStream }
     <div className={`mp${visible ? ' is-visible' : ''}`} onClick={onTap}>
       <div className="mp-controls">
         <div className="mp-row">
-          <button className="mp-button" aria-label="Leave the stream" onClick={view.onLeave}><ChevronDown /></button>
+          <button className="mp-button" aria-label="Shrink to the pop-up player" onClick={onShrink}><ChevronDown /></button>
           <span className="mp-space" />
           <button className="mp-button" aria-label="Quality and chat options" onClick={() => setOptionsOpen(true)}><Options /></button>
         </div>
@@ -101,13 +108,13 @@ function Watching({ view, stream }: { view: PlayerView; stream: ResolvedStream }
             <Viewers size={16} />{compactCount(summary.viewers)}
           </span>}
           <span className="mp-space" />
+          {landscape && <button className={`mp-button${view.chatShown ? '' : ' is-off'}`} aria-label="Show chat"
+            aria-pressed={view.chatShown} onClick={view.onToggleChat}><ChatBubble size={22} /></button>}
           <button className="mp-button" aria-label={view.muted ? 'Unmute' : 'Mute'} onClick={view.onToggleMute}>
             {view.muted ? <VolumeOff size={22} /> : <Volume size={22} />}
           </button>
-          {landscape && <button className={`mp-button${view.chatShown ? '' : ' is-off'}`} aria-label="Show chat"
-            aria-pressed={view.chatShown} onClick={view.onToggleChat}><ChatBubble size={22} /></button>}
-          {bridge && <button className="mp-button" aria-label={landscape ? 'Turn upright' : 'Fullscreen'}
-            onClick={() => void bridge.setOrientation(landscape ? 'portrait' : 'landscape')}><Rotate landscape={landscape} /></button>}
+          {canTurn() && <button className="mp-button" aria-label={landscape ? 'Turn upright' : 'Turn sideways'}
+            onClick={() => void turnPhone(landscape ? 'portrait' : 'landscape')}><Rotate landscape={landscape} /></button>}
         </div>
 
         <div className="mp-seek" onPointerDown={holdWhileDragging}>

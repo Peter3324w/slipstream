@@ -22,7 +22,8 @@ export function Skip({ back = false }: { back?: boolean }): React.JSX.Element {
 
 /** Turn the phone: into landscape, or back upright. */
 export function Rotate({ landscape }: { landscape: boolean }): React.JSX.Element {
-  return <Line size={22}>
-    <path d={landscape ? 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5' : 'M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5'} />
+  return <Line size={24}>
+    <rect x="8.5" y="5" width="7" height="14" rx="1.5" transform={`rotate(${landscape ? 45 : -45} 12 12)`} />
+    <path d="M14 2.5a9.6 9.6 0 0 1 7.4 7.5M21.8 6.4l-.4 3.6-3.4-1.1M10 21.5a9.6 9.6 0 0 1-7.4-7.5M2.2 17.6l.4-3.6 3.4 1.1" />
   </Line>
 }
