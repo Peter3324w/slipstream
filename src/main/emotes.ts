@@ -84,7 +84,7 @@ async function json<T>(url: string): Promise<T> {
   if (declared > MAX_JSON_BYTES) throw new Error('response too large')
   const reader = res.body?.getReader()
   if (!reader) throw new Error('empty response')
-  const parts: Uint8Array[] = []
+  const parts: Uint8Array<ArrayBuffer>[] = []
   let size = 0
   for (;;) {
     const { done, value } = await reader.read()
@@ -96,7 +96,7 @@ async function json<T>(url: string): Promise<T> {
     }
     parts.push(value)
   }
-  return JSON.parse(Buffer.concat(parts).toString('utf8')) as T
+  return JSON.parse(await new Blob(parts).text()) as T
 }
 
 // ------------------------------------------------------------------- 7TV

@@ -36,6 +36,9 @@ export class ChatList {
   private frame = 0
   private pinned = true
   private byLogin = new Map<string, Set<HTMLElement>>()
+  /** The log's height when last laid out; a scroll at any other height is not the viewer's. */
+  private height = 0
+  private readonly resize = new ResizeObserver(() => this.handleResize())
 
   constructor(
     private readonly root: HTMLElement,
@@ -43,9 +46,24 @@ export class ChatList {
     private readonly onPinnedChange?: (pinned: boolean) => void
   ) {
     this.root.addEventListener('scroll', this.handleScroll, { passive: true })
+    this.resize.observe(this.root)
+  }
+
+  /** Shown again, turned or resized: whoever was following still is. */
+  private handleResize(): void {
+    this.height = this.root.clientHeight
+    // Hiding loses the scroll position, so there is no place to come back to but the latest.
+    if (this.height === 0) {
+      if (!this.pinned) this.onPinnedChange?.(true)
+      this.pinned = true
+      return
+    }
+    this.scrollIfPinned()
   }
 
   private handleScroll = (): void => {
+    // The browser moved it because the box changed; handleResize runs next.
+    if (this.root.clientHeight !== this.height) return
     const distance = this.root.scrollHeight - this.root.scrollTop - this.root.clientHeight
     const next = distance <= PIN_SLOP
     if (next !== this.pinned) {
@@ -222,6 +240,7 @@ export class ChatList {
     if (this.frame) cancelAnimationFrame(this.frame)
     this.frame = 0
     this.root.removeEventListener('scroll', this.handleScroll)
+    this.resize.disconnect()
     this.clear()
   }
 }

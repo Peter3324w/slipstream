@@ -158,8 +158,8 @@ and failing a 300MB target. Electron is also the stack PlayTime already holds ~1
 ### What Path A costs
 
 The browser back buffer lives in MSE SourceBuffers, in RAM, under a Chromium quota.
-`BACK_BUFFER_SECONDS` is 120 — roughly two minutes of ordinary rewind. Desktop long pauses now
-use the temporary disk recording described below, keeping that browser buffer small.
+`BACK_BUFFER_SECONDS` is 120 — roughly two minutes of rewind, and the same window for how far a
+pause can fall behind live before playback rejoins the stream.
 
 ### Path B — mpv, embedded (deferred)
 
@@ -178,43 +178,14 @@ streamlink ... -o -   ->   mpv (--wid=<HWND> from getNativeWindowHandle())
 
 ## Rewind / DVR
 
-### Five-minute pause buffer (desktop)
+Live playback keeps the last two minutes in memory (`BACK_BUFFER_SECONDS`): scrub back over a
+play, or pause and resume a little behind live. A pause longer than the live playlist reaches
+rejoins the stream at live. A longer, disk-backed buffer was tried (a temporary recording of the
+broadcast's own VOD while paused) and removed: it depended on every channel publishing a usable
+ongoing VOD, and when one did not, pausing only produced an error.
 
-Pausing a live stream checks the **current broadcast's own ongoing VOD**, rather than guessing
-from the channel's latest video. If that archive is accessible and its timeline can be validated,
-Slipstream buffers five minutes from the paused frame at the selected quality. It then stops
-upstream video and playlist downloads while that batch remains unwatched. When one minute remains,
-it downloads another five minutes. Whole-segment boundaries can add a few seconds to each batch.
-Near live, a batch fills as the archive publishes footage; it cannot download future video.
+### mpv DVR proposal (deferred)
 
-**No accessible current VOD means no recording.** Ordinary live playback continues and the
-controls show `Live only · No VOD`. There is no fallback that continuously records the live feed.
-An old archive on a channel is insufficient. Growing archives remain refillable after the broadcast
-ends; signed URLs renew against that same VOD, never the next live stream.
-
-Resume plays the buffered video from the paused frame, even after the live playlist has moved on.
-Browser buffering stays small. Quality stays fixed while watching the buffer. **Jump Live** deletes
-it, resolves the current live stream again and restores quality choices. The saved timeline begins
-with the paused segment. Segment timestamps are retained, but live chat still has its existing
-bounded history; this does not add a full long-pause chat replay.
-
-Buffered files live only under the app's `userData/temporary-recording` directory. Stop, channel/VOD
-changes and normal app exit abort downloads, close file readers and delete them. Shutdown waits for
-deletion. Any leftovers from a crash or forced termination are removed on the next launch.
-
-The safety ceiling remains **4 GiB**. Played segments more than two minutes behind the current
-playhead are deleted. Five minutes at 6 Mbps is approximately 225 MB, and a full unwatched batch
-does not keep growing through a long pause. If the disk fills, footage is missing or a failure
-persists after retries, the buffer stops with an explicit message and retains the playable portion.
-
-This path currently supports muxed MPEG-TS archives. Video variants without program dates require
-a validated clock from a continuous sequence-zero archive rendition; approximate creation dates
-are not used. Encrypted segments, fMP4 maps, byte ranges and separate external tracks are rejected
-with an explanation. Android and explicitly opened VOD playback retain their existing behavior.
-
-### Earlier mpv DVR proposal (deferred)
-
-The following describes Path B rather than the temporary recording implementation above.
 
 `--demuxer-max-back-bytes` *is* the rewind buffer. Verified present in mpv `v0.41.0-244-gaf9c81fa1`:
 

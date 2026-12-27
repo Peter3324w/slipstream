@@ -1,30 +1,25 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useState } from 'react'
 import type { VodSummary } from '@shared/types'
 import { ago, length } from './VodList'
 
 /*
- * The channel's three latest past broadcasts, in the space under the player
- * card while a stream plays. The card keeps the video's shape, so on most
- * windows there is room below it; where there is not (a tall, narrow window),
- * the row is left out rather than cut off.
+ * The channel's three latest past broadcasts, under the player card while a
+ * stream plays. The player never shrinks for them: they are a scroll away in
+ * .stage-scroll, with the heading showing below the card if there is room
+ * (09-stream-info.css).
  */
 
 interface Props {
   login: string
   /** The broadcast being watched, if it is one: not offered again. */
   exclude?: string
-  stageRef: RefObject<HTMLElement | null>
   onPick: (id: string) => void
 }
 
-/** Heading, one row of cards, and the gap above them. */
-const NEEDED_PX = 120
 const SHOWN = 3
 
-export function StageVods({ login, exclude, stageRef, onPick }: Props): React.JSX.Element | null {
+export function StageVods({ login, exclude, onPick }: Props): React.JSX.Element | null {
   const [rows, setRows] = useState<VodSummary[]>([])
-  const [stageHeight, setStageHeight] = useState(0)
-  const [room, setRoom] = useState(0)
 
   useEffect(() => {
     let live = true
@@ -37,28 +32,11 @@ export function StageVods({ login, exclude, stageRef, onPick }: Props): React.JS
     }
   }, [login])
 
-  useEffect(() => {
-    const stage = stageRef.current
-    if (!stage) return
-    const measure = (): void => {
-      setStageHeight(stage.offsetHeight)
-      setRoom(window.innerHeight - stage.getBoundingClientRect().bottom)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(stage)
-    window.addEventListener('resize', measure)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', measure)
-    }
-  }, [stageRef])
-
   const shown = rows.filter((v) => v.id !== exclude).slice(0, SHOWN)
-  if (!shown.length || room < NEEDED_PX) return null
+  if (!shown.length) return null
 
   return (
-    <section className="stage-vods" style={{ '--stage-h': `${stageHeight}px` } as React.CSSProperties} aria-label="Past broadcasts">
+    <section className="stage-vods" aria-label="Past broadcasts">
       <h2 className="stage-vods-head">Past broadcasts</h2>
       <div className="stage-vods-row">
         {shown.map((v) => (

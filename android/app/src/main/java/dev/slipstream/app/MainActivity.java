@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import java.io.ByteArrayInputStream;
@@ -38,6 +39,18 @@ public class MainActivity extends BridgeActivity {
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (isVideoHost(request)) return relay(request);
                 return super.shouldInterceptRequest(view, request);
+            }
+        });
+        // Left alone, Back would close the app in the middle of a stream. The page
+        // takes a step back if it has one (MobileApp's slipstreamBack); if not, the
+        // app goes to the background, as Home does.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                bridge.getWebView().evaluateJavascript(
+                    "!!(window.slipstreamBack && window.slipstreamBack())",
+                    handled -> { if (!"true".equals(handled)) moveTaskToBack(true); }
+                );
             }
         });
     }

@@ -1,12 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { parseWatchInput } from '@shared/channel'
 import App from '../renderer/src/App'
 import { ChevronRight, Palette, Play, Star } from '../renderer/src/components/Icons'
 import { ThemePicker } from '../renderer/src/components/ThemePicker'
 import { ChannelProfile } from '../renderer/src/components/ChannelProfile'
-import { displayBridge, FULLSCREEN_EVENT } from '../renderer/src/player/display'
+import { useFavourites } from '../renderer/src/lib/useFavourites'
+import { displayBridge } from '../renderer/src/player/display'
+import { MobilePlayer } from './player/MobilePlayer'
+import { PopupContext } from './player/popup'
+import { freeRotation } from './player/rotation'
 import { useOrientation } from './useOrientation'
+
+declare global {
+  interface Window {
+    /** Goes one step back. False when there was nowhere to go. */
+    slipstreamBack?: () => boolean
+  }
+}
 
 type Tab = 'home' | 'favourites' | 'appearance'
 const SEARCH_USED_KEY = 'slipstream.mobileSearchUsed'
@@ -26,43 +37,53 @@ function HomeIcon(): React.JSX.Element {
 export function MobileApp(): React.JSX.Element {
   const [tab, setTab] = useState<Tab>('home')
   const [watch, setWatch] = useState<string | null>(null)
+  /** Still watching, in the small floating window over the home screen. */
+  const [popped, setPopped] = useState(false)
+  const watchingFull = watch !== null && !popped
   const [profileLogin, setProfileLogin] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
-  const [favourites, setFavourites] = useState<string[]>([])
+  // The player's own store, so a heart tapped in either place shows in both.
+  const { favourites, setSavedFavourites } = useFavourites()
   const [headerSearch, setHeaderSearch] = useState(false)
   const [searchUsed, setSearchUsed] = useState(() => {
     try { return localStorage.getItem(SEARCH_USED_KEY) === '1' } catch { return false }
   })
   const search = useRef<HTMLInputElement>(null)
   const orientation = useOrientation()
-  const [playerFullscreen, setPlayerFullscreen] = useState(false)
 
+  // Watching on its side takes the whole display. Upright, and everywhere else
+  // in the app, the phone keeps its bars.
+  const immersive = watchingFull && orientation === 'landscape'
   useEffect(() => {
-    const onFullscreen = (event: Event): void => {
-      setPlayerFullscreen(Boolean((event as CustomEvent<boolean>).detail))
+    void displayBridge()?.setImmersive(immersive)
+  }, [immersive])
+
+  // Leaving the player also undoes a rotation asked for inside it.
+  useEffect(() => {
+    if (!watchingFull) freeRotation()
+  }, [watchingFull])
+
+  const popup = useMemo(() => ({
+    popped, shrink: () => setPopped(true), expand: () => setPopped(false)
+  }), [popped])
+  const play = (target: string): void => { setWatch(target); setPopped(false) }
+
+  // Android's Back button. MainActivity asks this first, and puts the app in the
+  // background when there is nothing left here to go back from.
+  useEffect(() => {
+    window.slipstreamBack = () => {
+      const sheet = document.querySelector<HTMLDialogElement>('dialog[open]')
+      if (sheet) sheet.close()
+      // The player's own way back, whichever it is showing: the down arrow.
+      else if (watchingFull) document.querySelector<HTMLButtonElement>('[data-back]')?.click()
+      else if (tab !== 'home') setTab('home')
+      else if (profileLogin) setProfileLogin(null)
+      else return false
+      return true
     }
-    window.addEventListener(FULLSCREEN_EVENT, onFullscreen)
-    return () => window.removeEventListener(FULLSCREEN_EVENT, onFullscreen)
-  }, [])
-
-  // Leaving the player must also give the phone its bars and rotation back.
-  useEffect(() => {
-    if (watch) return
-    const bridge = displayBridge()
-    void bridge?.setImmersive(false)
-    void bridge?.setOrientation('unspecified')
-    setPlayerFullscreen(false)
-  }, [watch])
-
-  useEffect(() => {
-    if (watch) return
-    let active = true
-    void window.slipstream.favourites.list().then((items) => {
-      if (active) setFavourites(items)
-    }).catch(() => { if (active) setError('Could not load your favourites. Please try again.') })
-    return () => { active = false }
-  }, [watch])
+    return () => { delete window.slipstreamBack }
+  }, [watchingFull, tab, profileLogin])
 
   const focusSearch = (): void => {
     // Mount the input before focusing it, still within the user's tap so the
@@ -82,13 +103,9 @@ export function MobileApp(): React.JSX.Element {
     setSearchUsed(true)
     setHeaderSearch(true)
     try { localStorage.setItem(SEARCH_USED_KEY, '1') } catch { /* Keep the session state when storage is unavailable. */ }
-    if (target.kind === 'vod') setWatch(input.trim())
+    if (target.kind === 'vod') play(input.trim())
     else { setProfileLogin(target.login); setTab('home') }
   }
-
-  if (watch) return <div className={`mobile-player${playerFullscreen ? ' is-fullscreen' : ''}`} data-orientation={orientation}>
-    <App initialWatch={watch} onHome={() => { setWatch(null); setTab('home') }} />
-  </div>
 
   const showIntroSearch = !searchUsed && favourites.length === 0 && !headerSearch
   const searchForm = (inHeader: boolean): React.JSX.Element => <form
@@ -100,14 +117,14 @@ export function MobileApp(): React.JSX.Element {
     <button type="submit" aria-label="Search" disabled={!query.trim()}><SearchIcon /></button>
   </form>
   const favouriteChannels = <ul className="mobile-favourites">
-    {favourites.map((login) => <li key={login}><button onClick={() => setWatch(login)}>
+    {favourites.map((login) => <li key={login}><button onClick={() => play(login)}>
       <span className="mobile-channel-avatar" aria-hidden="true">{login[0].toUpperCase()}</span>
       <span>{login}</span><ChevronRight size={18} />
     </button></li>)}
   </ul>
 
-  return (
-    <div className={`mobile-shell${profileLogin && tab === 'home' ? ' has-profile' : ''}`} data-orientation={orientation}>
+  const home = (
+    <div className={`mobile-shell${profileLogin && tab === 'home' ? ' has-profile' : ''}${watch ? ' has-popup' : ''}`} data-orientation={orientation}>
       <header className="mobile-header">
         <div className="mobile-brand"><span className="mobile-brand-mark" aria-hidden="true"><Play size={17} /></span>Slipstream</div>
         {headerSearch && tab === 'home' ? searchForm(true) : <button className="mobile-icon-button" aria-label="Search for a stream" onClick={focusSearch}><SearchIcon /></button>}
@@ -121,8 +138,8 @@ export function MobileApp(): React.JSX.Element {
             {searchForm(false)}
           </section>}
           {profileLogin ? <ChannelProfile key={profileLogin} login={profileLogin}
-            favourites={favourites} onFavouritesChange={setFavourites}
-            onWatchLive={() => setWatch(profileLogin)} onPickVod={(id) => setWatch(`videos/${id}`)} /> : favourites.length > 0 ? <section className="mobile-library">
+            favourites={favourites} onFavouritesChange={setSavedFavourites}
+            onWatchLive={() => play(profileLogin)} onPickVod={(id) => play(`videos/${id}`)} /> : favourites.length > 0 ? <section className="mobile-library">
               <h1>Favourites</h1>{favouriteChannels}
             </section> : <section className="mobile-get-started">
             <h1>{showIntroSearch ? 'Try searching to get started' : 'Find your next stream'}</h1>
@@ -135,7 +152,7 @@ export function MobileApp(): React.JSX.Element {
           {favourites.length ? favouriteChannels : <div className="mobile-empty">
             <span aria-hidden="true"><Star size={28} /></span>
             <h2>Your favourites belong here</h2>
-            <p>Add a channel to favourites from the chat options while watching.</p>
+            <p>Tap the heart on a channel while you watch it.</p>
             <button className="mobile-text-button" onClick={focusSearch}>Find a channel</button>
           </div>}
         </section>}
@@ -154,4 +171,19 @@ export function MobileApp(): React.JSX.Element {
       </nav>
     </div>
   )
+
+  const leave = (): void => {
+    // From the pop-up, stay on whichever page is open behind it.
+    if (!popped) setTab('home')
+    setWatch(null)
+    setPopped(false)
+  }
+
+  // Shrinking only restyles the player's box, so the video and chat carry on.
+  return <>
+    {!watchingFull && home}
+    {watch && <div className="mobile-player" data-orientation={popped ? 'popup' : orientation}>
+      <PopupContext value={popup}><App initialWatch={watch} overlay={MobilePlayer} onHome={leave} /></PopupContext>
+    </div>}
+  </>
 }

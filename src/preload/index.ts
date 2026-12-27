@@ -4,7 +4,6 @@ import type {
   AppInfo,
   AuthStatus,
   ChannelSummary,
-  DvrApi,
   EmoteProvider,
   EmoteSet,
   MemorySample,
@@ -25,12 +24,6 @@ const api = {
   resolve: (input: string, slot?: string): Promise<ResolveResult> => ipcRenderer.invoke('stream:resolve', input, slot),
   /** A tab's playback stopped: drop the CORS grant its VOD needed (see main/vod-access.ts). */
   release: (slot?: string): Promise<void> => ipcRenderer.invoke('stream:release', slot),
-  dvr: {
-    start: (rendition, programDateTime, slot) => ipcRenderer.invoke('dvr:start', rendition, programDateTime, slot),
-    status: (slot) => ipcRenderer.invoke('dvr:status', slot),
-    position: (mediaSeconds, slot) => ipcRenderer.invoke('dvr:position', mediaSeconds, slot),
-    stop: (slot) => ipcRenderer.invoke('dvr:stop', slot)
-  } satisfies DvrApi,
   /** One window of a VOD's recorded chat. Paged by offset; dedupe by id. */
   vodComments: (id: string, offset: number): Promise<VodChatPage> =>
     ipcRenderer.invoke('vod:comments', id, offset),
@@ -102,15 +95,13 @@ const api = {
 }
 
 // The mobile bridge implements playback/chat but has no desktop window chrome.
-export type SlipstreamApi = Omit<typeof api, 'windowControls' | 'dvr' | 'support' | 'follows' | 'moreApps'> & {
+export type SlipstreamApi = Omit<typeof api, 'windowControls' | 'support' | 'follows' | 'moreApps'> & {
   /** The More apps sheet's list; desktop only. */
   moreApps?: typeof api.moreApps
   follows?: typeof api.follows
   windowControls?: typeof api.windowControls
   /** The support card's counts; desktop only. */
   support?: typeof api.support
-  /** Temporary disk recording is available in the desktop app. */
-  dvr?: DvrApi
 }
 
 contextBridge.exposeInMainWorld('slipstream', api)

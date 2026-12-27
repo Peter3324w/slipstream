@@ -24,10 +24,3 @@ declare global {
 export function displayBridge(): DisplayBridge | undefined {
   return typeof window === 'undefined' ? undefined : window.slipstreamDisplay
 }
-
-/** Told to the mobile shell so it can stop drawing chrome around the video. */
-export const FULLSCREEN_EVENT = 'slipstream:playerfullscreen'
-
-export function announceFullscreen(on: boolean): void {
-  window.dispatchEvent(new CustomEvent<boolean>(FULLSCREEN_EVENT, { detail: on }))
-}

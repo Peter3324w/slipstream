@@ -1,12 +1,11 @@
 import { app, shell, BrowserWindow, Menu, ipcMain, safeStorage, session } from 'electron'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type {
   AppInfo,
   AuthStatus,
   ChannelSummary,
-  DvrStartResult,
-  DvrStatus,
   EmoteProvider,
   EmoteSet,
   MemorySample,
@@ -22,8 +21,6 @@ import { contentSecurityPolicy, VOD_CDN } from './csp'
 import { APP_ORIGIN, APP_URL, registerAppScheme, serveApp } from './app-protocol'
 import { fetchEmotes, setEmoteCacheDir } from './emotes'
 import { channelSummaries, channelVods, vodComments } from './twitch'
-import { TemporaryDvr } from './dvr'
-import { LiveArchiveBuffer } from './live-archive'
 import { addFavourite, listFavourites, removeFavourite, setFavouritesDir } from './favourites'
 import { initSupport, markWatched } from './support'
 import { initMoreApps } from './more-apps'
@@ -42,42 +39,23 @@ import {
 
 const __dirname_ = fileURLToPath(new URL('.', import.meta.url))
 const isDev = !app.isPackaged
-let recorder: TemporaryDvr | null = null
-let archiveBuffer: LiveArchiveBuffer | null = null
-let recorderInitializationError: string | null = null
-/**
- * Per tab ("slot"): the live channel it plays and a counter that makes an older
- * resolve discard itself. The temporary recording is one file on disk, so it
- * belongs to one tab at a time: the one that started it.
- */
-const currentLive = new Map<string, { login: string; streamId: string }>()
+/** Per tab ("slot"): a counter that makes an older resolve discard itself. */
 const resolveVersion = new Map<string, number>()
-let dvrOwner: string | null = null
 
 /** A tab id from the renderer; anything odd falls back to the single-view slot. */
 function slotOf(value: unknown): string {
   return typeof value === 'string' && /^[\w-]{1,64}$/.test(value) ? value : 'main'
 }
 
-/** Stops the recording if this tab owns it; another tab's recording is left alone. */
-async function stopDvrFor(slot: string): Promise<void> {
-  if (dvrOwner !== slot) return
-  dvrOwner = null
-  await archiveBuffer?.stop()
-}
-
 /**
  * The page is being replaced (a reload, or the renderer crashed): every tab it
  * had is gone, and the new ones come back with new ids. Drop what main kept
- * for the old ones - above all the pause recording, which no new tab could
- * ever claim or stop.
+ * for the old ones.
  */
-async function forgetAllTabs(): Promise<void> {
+function forgetAllTabs(): void {
   // Bumped, so any resolve still in flight for an old tab discards itself.
   for (const [slot, version] of resolveVersion) resolveVersion.set(slot, version + 1)
-  currentLive.clear()
   clearAllVodAccess()
-  if (dvrOwner) await stopDvrFor(dvrOwner)
 }
 
 /**
@@ -165,9 +143,9 @@ function createWindow(): BrowserWindow {
   })
   win.webContents.on('will-navigate', (event) => event.preventDefault())
   win.webContents.on('did-start-navigation', (details) => {
-    if (details.isMainFrame && !details.isSameDocument) void forgetAllTabs()
+    if (details.isMainFrame && !details.isSameDocument) forgetAllTabs()
   })
-  win.webContents.on('render-process-gone', () => void forgetAllTabs())
+  win.webContents.on('render-process-gone', () => forgetAllTabs())
 
   if (isDev && process.env.ELECTRON_RENDERER_URL) {
     win.loadURL(process.env.ELECTRON_RENDERER_URL)
@@ -214,7 +192,7 @@ function applyResponseHeaders(): void {
       headers['Access-Control-Allow-Origin'] = ['*']
     }
 
-    if (!isDev) headers['Content-Security-Policy'] = [contentSecurityPolicy(recorder?.origin)]
+    if (!isDev) headers['Content-Security-Policy'] = [contentSecurityPolicy()]
 
     callback({ responseHeaders: headers })
   })
@@ -315,20 +293,9 @@ function registerIpc(): void {
     // would outlive what asked for it.
     const version = (resolveVersion.get(slot) ?? 0) + 1
     resolveVersion.set(slot, version)
-    if (target.kind !== 'channel' || currentLive.get(slot)?.login !== target.login) {
-      currentLive.delete(slot)
-      await stopDvrFor(slot)
-    }
-    if (version !== resolveVersion.get(slot)) {
-      return { ok: false, reason: 'error', message: 'Playback changed while resolving the stream.' }
-    }
     if (target.kind === 'channel') {
       clearVodAccess(slot)
-      const result = await resolveChannel(target.login)
-      if (version === resolveVersion.get(slot) && result.ok) {
-        currentLive.set(slot, { login: target.login, streamId: result.stream.channel.id })
-      }
-      return result
+      return resolveChannel(target.login)
     }
     return resolveVod(target.id, slot, () => version === resolveVersion.get(slot))
   }
@@ -345,42 +312,8 @@ function registerIpc(): void {
     // it is stale. Slot names are random per tab, so the map grows by one small
     // entry per tab opened - not worth a second bookkeeping path.
     resolveVersion.set(slot, (resolveVersion.get(slot) ?? 0) + 1)
-    currentLive.delete(slot)
     clearVodAccess(slot)
-    await stopDvrFor(slot)
   })
-
-  ipcMain.handle('dvr:start', async (_event, rendition: unknown, programDateTime: unknown, slotValue: unknown): Promise<DvrStartResult | null> => {
-    const slot = slotOf(slotValue)
-    if (recorderInitializationError) throw new Error(`Temporary recording is unavailable: ${recorderInitializationError}`)
-    if (dvrOwner && dvrOwner !== slot) throw new Error('Pause recording is in use in another tab.')
-    const live = currentLive.get(slot)
-    if (!archiveBuffer || !live || typeof rendition !== 'string' || rendition.length > 256 ||
-      typeof programDateTime !== 'number' || !Number.isFinite(programDateTime)) {
-      throw new Error('A live stream must be playing before it can be recorded.')
-    }
-    // Claimed only while a recording really runs: a channel with no archive
-    // ("Live only") must not lock pausing for every other tab.
-    dvrOwner = slot
-    try {
-      const started = await archiveBuffer.start(live, rendition, programDateTime)
-      if (!started && dvrOwner === slot) dvrOwner = null
-      return started
-    } catch (error) {
-      if (dvrOwner === slot) dvrOwner = null
-      throw error
-    }
-  })
-  ipcMain.handle('dvr:status', (_event, slotValue: unknown): DvrStatus => {
-    if (recorderInitializationError) return { active: false, bytes: 0, error: `Temporary recording is unavailable: ${recorderInitializationError}` }
-    if (dvrOwner !== slotOf(slotValue)) return { active: false, bytes: 0, error: null }
-    return recorder?.status() ?? { active: false, bytes: 0, error: null }
-  })
-  ipcMain.handle('dvr:position', (_event, seconds: unknown, slotValue: unknown): void => {
-    if (dvrOwner !== slotOf(slotValue)) return
-    if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) recorder?.updatePosition(seconds)
-  })
-  ipcMain.handle('dvr:stop', (_event, slotValue: unknown): Promise<void> => stopDvrFor(slotOf(slotValue)))
 
   ipcMain.handle(
     'emotes:fetch',
@@ -461,29 +394,29 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
-    serveApp(join(__dirname_, '../renderer'), () => contentSecurityPolicy(recorder?.origin))
-    recorder = new TemporaryDvr(join(app.getPath('userData'), 'temporary-recording'), {
-      resolveMaster: async () => {
-        if (!archiveBuffer) throw new Error('Archive buffer is unavailable')
-        return archiveBuffer.renewMaster()
-      }
-    })
-    archiveBuffer = new LiveArchiveBuffer(recorder)
-    try {
-      await recorder.initialize()
-    } catch (error) {
-      recorderInitializationError = error instanceof Error ? error.message : String(error)
-      console.error('Temporary recording is unavailable:', error)
-    }
+    serveApp(join(__dirname_, '../renderer'), () => contentSecurityPolicy())
+    // The pause recording is gone; its folder from older versions goes too.
+    void rm(join(app.getPath('userData'), 'temporary-recording'), { recursive: true, force: true }).catch(() => undefined)
     setEmoteCacheDir(app.getPath('userData'))
     setFavouritesDir(app.getPath('userData'))
     await initSupport(app.getPath('userData'))
     initMoreApps()
 
+    let lastAuthState: AuthStatus['state'] | null = null
     initAuth(
       app.getPath('userData'),
       (status) => {
         for (const win of BrowserWindow.getAllWindows()) win.webContents.send('auth:changed', status)
+        // Approving the code happens in the browser; once Twitch accepts it,
+        // bring Slipstream back to the front instead of leaving the user there.
+        if (status.state === 'signed_in' && lastAuthState === 'pending') {
+          const win = BrowserWindow.getAllWindows()[0]
+          if (win) {
+            if (win.isMinimized()) win.restore()
+            win.focus()
+          }
+        }
+        lastAuthState = status.state
       },
       {
         isAvailable: () => safeStorage.isEncryptionAvailable(),
@@ -509,28 +442,5 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
-  })
-
-  let quitReady = false
-  let cleanup: Promise<void> | null = null
-  app.on('before-quit', (event) => {
-    if (quitReady || !recorder) return
-    event.preventDefault()
-    // A normal close waits until downloads and file readers have stopped and
-    // the recording is gone. Crash leftovers are removed by initialize().
-    cleanup ??= (archiveBuffer?.stop() ?? Promise.resolve()).then(() => recorder!.dispose()).then(() => {
-      quitReady = true
-      app.quit()
-    }).catch((error: unknown) => {
-      cleanup = null
-      console.error('Could not delete the temporary recording:', error)
-      if (recorderInitializationError) {
-        // Recording never became available this run. Do not trap ordinary app
-        // exit on an inaccessible directory left by an earlier failed run.
-        quitReady = true
-        app.quit()
-      }
-      // Keep the app alive so a later close can retry cleanup.
-    })
   })
 }

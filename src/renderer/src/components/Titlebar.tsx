@@ -6,8 +6,6 @@ import { ChatBubble, Heart, Rail } from './Icons'
 import { HELP_ME_URL, openLink } from '../onboarding/links'
 
 interface Props {
-  /** The phone app's back button; leaving stops the stream first. */
-  onBack?: () => void
   inputRef: RefObject<HTMLInputElement | null>
   search: string
   onSearch: (value: string) => void
@@ -25,9 +23,6 @@ interface Props {
 export function Titlebar(props: Props): React.JSX.Element {
   return (
     <header className="titlebar">
-      {props.onBack && <button className="mobile-back" aria-label="Back to home" onClick={props.onBack}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5-7 7 7 7M7 12h14" /></svg>
-      </button>}
       <div className="wordmark">
         <span className="dot" />
         Slipstream

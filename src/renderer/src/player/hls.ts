@@ -20,10 +20,10 @@ export interface PlayerEvents {
 /**
  * Seconds of already-played video hls.js keeps around for rewinding.
  *
- * This limits the browser's in-memory rewind buffer: MSE keeps
- * the back buffer in RAM and Chromium throws QuotaExceededError past a few minutes
- * at 1080p60. Raising this is not free — it is the memory number this project is
- * being judged on. Desktop pause history is served separately from temporary disk storage.
+ * This is the ceiling on rewinding and on how far a pause can fall behind live,
+ * and it is a real ceiling: MSE keeps the back buffer in RAM and Chromium throws
+ * QuotaExceededError past a few minutes at 1080p60. Raising this is not free - it
+ * is the memory number this project is being judged on.
  */
 export const BACK_BUFFER_SECONDS = 120
 
@@ -81,8 +81,6 @@ export class Player {
   private objectUrl: string | null = null
   private staleReported = false
   private networkFailures = 0
-  private recorded = false
-  private recordedNetworkFailure = false
 
   constructor(
     private readonly video: HTMLVideoElement,
@@ -100,12 +98,10 @@ export class Player {
   }
 
   /** `startAt` resumes a VOD where it was; left out, hls.js picks the start. */
-  load(masterPlaylist: string, startAt?: number, options: { autoplay?: boolean; recorded?: boolean } = {}): void {
+  load(masterPlaylist: string, startAt?: number): void {
     this.destroy()
     this.staleReported = false
     this.networkFailures = 0
-    this.recorded = options.recorded ?? false
-    this.recordedNetworkFailure = false
 
     const hls = new Hls({
       enableWorker: true,
@@ -116,7 +112,6 @@ export class Player {
       // Start on the highest rendition rather than ramping up from 160p.
       startLevel: -1,
       capLevelToPlayerSize: this.small,
-      ...(options.recorded ? { liveSyncDurationCount: Number.MAX_SAFE_INTEGER, liveMaxLatencyDurationCount: Infinity, maxBufferLength: 30 } : {}),
       ...(startAt !== undefined && startAt >= 0 ? { startPosition: startAt } : {})
     })
     this.hls = hls
@@ -132,7 +127,6 @@ export class Player {
         return { index, label, height: lvl.height ?? null, bitrate: lvl.bitrate }
       })
       this.events.onLevels(levels)
-      if (options.autoplay === false) return
       void this.video.play().catch(() => {
         /* autoplay can be refused; the play button is still there */
       })
@@ -148,20 +142,12 @@ export class Player {
       // 403/404 on a playlist means the signed token aged out. main has to
       // do the token dance again; hls.js cannot recover from this on its own.
       const status = data.response?.code
-      if (!options.recorded && (status === 403 || status === 404) && !this.staleReported) {
+      if ((status === 403 || status === 404) && !this.staleReported) {
         this.staleReported = true
         this.events.onStale()
         return
       }
       if (!data.fatal) return
-
-      if (options.recorded) {
-        this.recordedNetworkFailure = data.type === Hls.ErrorTypes.NETWORK_ERROR
-        this.events.onError(this.recordedNetworkFailure
-          ? `Temporary playback stopped (${data.details}). Press Play or seek to retry saved video, or Jump Live.`
-          : `Temporary video could not be decoded (${data.details}). Jump Live to return to the stream.`)
-        return
-      }
 
       switch (data.type) {
         case Hls.ErrorTypes.NETWORK_ERROR:
@@ -223,42 +209,6 @@ export class Player {
     return this.hls?.currentLevel ?? -1
   }
 
-  pauseSnapshot(): { rendition: string; programDateTime: number } | null {
-    const hls = this.hls
-    if (!hls) return null
-    // currentLevel is -1 for a moment around a quality switch; the level being
-    // loaded is the same stream at another size and names the same moment.
-    const level = hls.levels[hls.currentLevel] ?? hls.levels[hls.loadLevel] ?? hls.levels[hls.nextLoadLevel]
-    const rendition = level?.attrs.VIDEO
-    const date = this.playingDate() ?? this.nearestDate(level?.details?.fragments ?? [])
-    return rendition && date !== null ? { rendition, programDateTime: date } : null
-  }
-
-  /**
-   * hls.js only dates the frame on screen when the segment playing carries its
-   * own timestamp tag. When it doesn't, the nearest segment that does, plus the
-   * distance from it, names the same moment to well under a second.
-   */
-  private nearestDate(fragments: { start: number; programDateTime: number | null }[]): number | null {
-    const now = this.video.currentTime
-    let best: { start: number; programDateTime: number } | null = null
-    for (const f of fragments) {
-      if (f.programDateTime === null) continue
-      if (!best || Math.abs(f.start - now) < Math.abs(best.start - now)) best = { start: f.start, programDateTime: f.programDateTime }
-    }
-    return best ? best.programDateTime + (now - best.start) * 1000 : null
-  }
-
-  suspendLoading(): void { this.hls?.stopLoad() }
-  resumeLoading(): void { this.hls?.startLoad(this.video.currentTime, true) }
-
-  /** User initiated retry leaves the retained MSE timeline and recording intact. */
-  retryRecordedLoading(): void {
-    if (!this.recordedNetworkFailure) return
-    this.recordedNetworkFailure = false
-    this.hls?.startLoad(this.video.currentTime, true)
-  }
-
   /**
    * The scrubbable window: everything still held in the SourceBuffer.
    *
@@ -267,8 +217,6 @@ export class Player {
    * against this moving window, not against a fixed duration.
    */
   seekableWindow(): { start: number; end: number; current: number } {
-    const details = this.recorded ? this.hls?.latestLevelDetails : null
-    if (details) return { start: details.fragmentStart, end: details.edge, current: this.video.currentTime }
     const s = this.video.seekable
     const b = this.video.buffered
     const start = s.length ? s.start(0) : b.length ? b.start(0) : 0
@@ -280,7 +228,6 @@ export class Player {
     const { start, end } = this.seekableWindow()
     // Clamp inside the window; seeking past the live edge stalls the demuxer.
     this.video.currentTime = Math.min(end, Math.max(start, time))
-    this.retryRecordedLoading()
   }
 
   /**

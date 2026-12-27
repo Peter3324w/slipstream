@@ -79,26 +79,6 @@ export type ResolveResult =
   | { ok: true; stream: ResolvedStream }
   | { ok: false; reason: ResolveFailure; message: string }
 
-/** A session-only disk recording; its URLs stop working after Stop or app exit. */
-export interface DvrStartResult {
-  masterPlaylist: string
-  startAt: number
-}
-
-export interface DvrStatus {
-  active: boolean
-  bytes: number
-  error: string | null
-}
-
-/** `slot` is the tab asking; the recording belongs to one tab at a time. */
-export interface DvrApi {
-  start: (rendition: string, programDateTime: number, slot?: string) => Promise<DvrStartResult | null>
-  status: (slot?: string) => Promise<DvrStatus>
-  position: (mediaSeconds: number, slot?: string) => Promise<void>
-  stop: (slot?: string) => Promise<void>
-}
-
 export interface AppInfo {
   version: string
   electron: string

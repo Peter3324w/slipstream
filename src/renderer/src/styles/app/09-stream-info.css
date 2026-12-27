@@ -42,36 +42,58 @@
 .video-area { display: contents; }
 
 /* Desktop: the video box is exactly the picture's shape (16:9 until the
-   stream says otherwise), as large as fits above the info bar, and the bar
-   starts right under it; spare height goes below both. The controls and the
+   stream says otherwise), as wide as the column, and the info bar starts
+   right under it; spare height goes below both. The controls and the
    card therefore sit on the picture itself. With no bar (theatre, fullscreen,
    nothing playing) the picture is centred. */
 .stage.is-desktop {
   --video-ar: 1.7778;
   --info-h: 86px;
+  /* How much of the info bar must stay in view. The column scrolls, so the
+     picture fills its width and pushes the rest of the bar down rather than
+     shrinking, which would leave black bars beside it. */
+  --info-peek: 44px;
   /* The box ends right after the info bar instead of running to the bottom.
      It can't measure its own height then, so the room it may take is the
      window minus the tab and search rows (88px) and the 8px margins. */
   --stage-max: calc(100vh - 104px);
-  align-self: start;
+  flex: none;
   container-type: inline-size;
   /* The stage keeps its black, bordered container around the picture and
      the info bar. */
 }
+/* The player's column scrolls: the card first, the past broadcasts below it.
+   It runs to the window's bottom edge. No scrollbar, so the picture keeps the
+   full width. */
+.stage-scroll {
+  grid-area: stage;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin-top: var(--panel-gap);
+  margin-bottom: calc(-1 * var(--frame-bottom, 0px));
+  padding-bottom: var(--frame-bottom, 0px);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.app.is-browsing > .stage-scroll { grid-column: 2 / -1; }
+.app.is-browsing.rail-hidden > .stage-scroll { grid-column: 1 / -1; }
 .stage.is-desktop.is-theatre,
 .stage.is-desktop.no-video,
 .stage.is-desktop:fullscreen {
   --info-h: 0px;
+  --info-peek: 0px;
   --stage-max: 100cqh;
-  align-self: stretch;
+  flex: 1;
   container-type: size;
   justify-content: center;
 }
 .stage.is-desktop .video-wrap {
   flex: none;
   align-self: center;
-  width: min(100cqw, (var(--stage-max) - var(--info-h)) * var(--video-ar));
-  height: min(var(--stage-max) - var(--info-h), 100cqw / var(--video-ar));
+  width: min(100cqw, (var(--stage-max) - var(--info-peek)) * var(--video-ar));
+  height: min(var(--stage-max) - var(--info-peek), 100cqw / var(--video-ar));
   background: #000;
   border-radius: calc(var(--panel-radius) - 1px);
 }
@@ -230,19 +252,17 @@
 .ctl-theatre.is-on,
 .ctl-theatre.is-on:hover { background: #fff; color: #000; }
 
-/* Past broadcasts under the player card (components/StageVods.tsx). It shares
-   the stage's grid cell and starts below the card: --stage-h is the card's
-   measured height, so it never covers the picture. */
+/* Past broadcasts below the player card (components/StageVods.tsx), reached by
+   scrolling .stage-scroll. */
 .stage-vods {
-  grid-area: stage;
-  align-self: start;
+  flex: none;
   min-width: 0;
-  margin-top: calc(var(--panel-gap) + var(--stage-h) + 16px);
-  padding: 0 4px;
+  padding: 12px 4px 8px;
 }
 .stage-vods-head {
-  margin: 0 0 10px;
+  margin: 0 0 14px;
   font-size: 13px;
+  line-height: 18px;
   font-weight: 650;
   letter-spacing: normal;
   text-transform: none;

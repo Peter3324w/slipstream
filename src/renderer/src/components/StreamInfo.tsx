@@ -29,7 +29,7 @@ interface Props {
 // answer instead of asking Twitch again and flashing a blank picture.
 const cache = new Map<string, { summary: ChannelSummary; at: number }>()
 
-function useSummary(login: string): ChannelSummary | null {
+export function useSummary(login: string): ChannelSummary | null {
   const [summary, setSummary] = useState<ChannelSummary | null>(() => cache.get(login)?.summary ?? null)
   useEffect(() => {
     let active = true
@@ -52,7 +52,7 @@ function useSummary(login: string): ChannelSummary | null {
 }
 
 /** 3:32:11 since the stream went live, ticking each second. */
-function Uptime({ since }: { since: number }): React.JSX.Element {
+export function Uptime({ since }: { since: number }): React.JSX.Element {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000)
@@ -67,7 +67,7 @@ function Uptime({ since }: { since: number }): React.JSX.Element {
 
 const count = (n: number): string => n.toLocaleString('en-US')
 
-function recorded(at: number | null | undefined): string {
+export function recorded(at: number | null | undefined): string {
   if (!at) return 'Past broadcast'
   const days = Math.floor((Date.now() - at) / 86_400_000)
   if (days <= 0) return 'Recorded today'

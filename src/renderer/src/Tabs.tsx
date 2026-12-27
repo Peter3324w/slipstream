@@ -83,7 +83,7 @@ export function Tabs(): React.JSX.Element {
     const at = list.findIndex((t) => t.id === id)
     if (at < 0) return
     // Unmounting stops the tab's video and chat; this hands back what main
-    // kept for it (a VOD's access, a pause recording).
+    // kept for it (a VOD's access).
     if (typeof window.slipstream?.release === 'function') void window.slipstream.release(id).catch(() => undefined)
     const rest = list.filter((t) => t.id !== id)
     setInfo((all) => {
