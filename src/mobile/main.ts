@@ -1,5 +1,6 @@
 import { nativeFetch } from './native-fetch'
 import { mobileApi } from './api'
+import { installDevRelay } from './dev-relay'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 
 /**
@@ -26,6 +27,8 @@ if (Capacitor.isNativePlatform()) {
     setOrientation: (value) => PlayerDisplay.setOrientation({ value }),
     setImmersive: (enabled) => PlayerDisplay.setImmersive({ enabled })
   }
+} else if (import.meta.env.DEV) {
+  installDevRelay()
 }
 window.slipstream = mobileApi
 
