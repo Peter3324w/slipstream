@@ -42,18 +42,21 @@
 .video-area { display: contents; }
 
 /* Desktop: the video box is exactly the picture's shape (16:9 until the
-   stream says otherwise), as large as fits above the info bar, and the bar
-   starts right under it; spare height goes below both. The controls and the
+   stream says otherwise), as wide as the column, and the info bar starts
+   right under it; spare height goes below both. The controls and the
    card therefore sit on the picture itself. With no bar (theatre, fullscreen,
    nothing playing) the picture is centred. */
 .stage.is-desktop {
   --video-ar: 1.7778;
   --info-h: 86px;
+  /* How much of the info bar must stay in view. The column scrolls, so the
+     picture fills its width and pushes the rest of the bar down rather than
+     shrinking, which would leave black bars beside it. */
+  --info-peek: 44px;
   /* The box ends right after the info bar instead of running to the bottom.
      It can't measure its own height then, so the room it may take is the
-     window minus the tab and search rows (88px), the 8px margins, and 32px
-     where the past broadcasts heading shows that there is more below. */
-  --stage-max: calc(100vh - 104px - 32px);
+     window minus the tab and search rows (88px) and the 8px margins. */
+  --stage-max: calc(100vh - 104px);
   flex: none;
   container-type: inline-size;
   /* The stage keeps its black, bordered container around the picture and
@@ -80,6 +83,7 @@
 .stage.is-desktop.no-video,
 .stage.is-desktop:fullscreen {
   --info-h: 0px;
+  --info-peek: 0px;
   --stage-max: 100cqh;
   flex: 1;
   container-type: size;
@@ -88,8 +92,8 @@
 .stage.is-desktop .video-wrap {
   flex: none;
   align-self: center;
-  width: min(100cqw, (var(--stage-max) - var(--info-h)) * var(--video-ar));
-  height: min(var(--stage-max) - var(--info-h), 100cqw / var(--video-ar));
+  width: min(100cqw, (var(--stage-max) - var(--info-peek)) * var(--video-ar));
+  height: min(var(--stage-max) - var(--info-peek), 100cqw / var(--video-ar));
   background: #000;
   border-radius: calc(var(--panel-radius) - 1px);
 }
@@ -249,7 +253,7 @@
 .ctl-theatre.is-on:hover { background: #fff; color: #000; }
 
 /* Past broadcasts below the player card (components/StageVods.tsx), reached by
-   scrolling .stage-scroll. The heading fits the strip left under the card. */
+   scrolling .stage-scroll. */
 .stage-vods {
   flex: none;
   min-width: 0;

@@ -738,7 +738,7 @@ export default function App({
       />}
 
       {/* Desktop: the player fills the column and the past broadcasts sit below
-          it, a scroll away; only their heading shows at rest. */}
+          it, a scroll away. */}
       {desktop ? (
         <div className="stage-scroll">
           {stage}

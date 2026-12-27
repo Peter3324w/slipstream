@@ -5,7 +5,7 @@ import { ago, length } from './VodList'
 /*
  * The channel's three latest past broadcasts, under the player card while a
  * stream plays. The player never shrinks for them: they are a scroll away in
- * .stage-scroll, with just the heading showing below the card at rest
+ * .stage-scroll, with the heading showing below the card if there is room
  * (09-stream-info.css).
  */
 
