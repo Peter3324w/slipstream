@@ -87,7 +87,9 @@ function Watching({ view, stream, onShrink }: {
     <div className={`mp${visible ? ' is-visible' : ''}`} onClick={onTap}>
       <div className="mp-controls">
         <div className="mp-row">
-          <button className="mp-button" aria-label="Shrink to the pop-up player" onClick={onShrink}><ChevronDown /></button>
+          {/* One step down each time: sideways to upright, upright to the pop-up. */}
+          <button className="mp-button" aria-label={landscape ? 'Back to portrait' : 'Shrink to the pop-up player'}
+            onClick={landscape && canTurn() ? () => void turnPhone('portrait') : onShrink}><ChevronDown /></button>
           <span className="mp-space" />
           <button className="mp-button" aria-label="Quality and chat options" onClick={() => setOptionsOpen(true)}><Options /></button>
         </div>

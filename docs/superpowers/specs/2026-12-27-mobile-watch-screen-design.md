@@ -24,7 +24,7 @@ for a small screen.
 - **Info panel:** picture, name, title, game and the favourite heart, shown and
   hidden with the controls. Portrait: directly under the video, over the top of
   chat. Landscape: over the bottom of the video. The picture never resizes.
-- `v` shrinks the stream to a floating window over the home screen (changed
+- In landscape, `v` turns the screen back to portrait. In portrait, `v` shrinks the stream to a floating window over the home screen (changed
   2026-12-28). Tap it to return, drag it to any corner, X to stop, with no
   confirmation.
 - Loading, offline and error screens keep a visible `v`.
