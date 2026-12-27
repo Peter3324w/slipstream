@@ -1,5 +1,4 @@
 import { useEffect, useState, type RefObject } from 'react'
-import { FULLSCREEN_EVENT } from './display'
 
 /** How long the bar stays after the last thing you did. */
 const HIDE_AFTER_MS = 3000
@@ -11,10 +10,6 @@ const HIDE_AFTER_MS = 3000
  * an open quality menu and keyboard focus all keep it up, and anything that
  * does not (a stray mouse move over the picture, a tap that misses the bar)
  * restarts the clock rather than leaving it up for good.
- *
- * There are two fullscreens here: the browser's, and the activity's. A
- * Capacitor WebView cannot do element fullscreen, so Android's comes from
- * MainActivity instead and the mobile shell announces it on FULLSCREEN_EVENT.
  */
 export function useFullscreenControls(target: RefObject<HTMLElement | null>): boolean {
   const [hidden, setHidden] = useState(false)
@@ -22,13 +17,12 @@ export function useFullscreenControls(target: RefObject<HTMLElement | null>): bo
   useEffect(() => {
     const stage = target.current
     if (!stage) return
-    let native = false
     let hiddenNow = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let dragging = false
 
     const bar = (): Element | null => stage.querySelector('.controls')
-    const fullscreen = (): boolean => native || document.fullscreenElement === stage
+    const fullscreen = (): boolean => document.fullscreenElement === stage
 
     const clear = (): void => {
       clearTimeout(timer)
@@ -92,13 +86,8 @@ export function useFullscreenControls(target: RefObject<HTMLElement | null>): bo
       dragging = false
       wake()
     }
-    const nativeChanged = (event: Event): void => {
-      native = Boolean((event as CustomEvent<boolean>).detail)
-      settle()
-    }
 
     document.addEventListener('fullscreenchange', settle)
-    window.addEventListener(FULLSCREEN_EVENT, nativeChanged)
     stage.addEventListener('pointermove', wake)
     stage.addEventListener('pointerdown', down)
     window.addEventListener('pointerup', up)
@@ -111,7 +100,6 @@ export function useFullscreenControls(target: RefObject<HTMLElement | null>): bo
     return () => {
       clear()
       document.removeEventListener('fullscreenchange', settle)
-      window.removeEventListener(FULLSCREEN_EVENT, nativeChanged)
       stage.removeEventListener('pointermove', wake)
       stage.removeEventListener('pointerdown', down)
       window.removeEventListener('pointerup', up)

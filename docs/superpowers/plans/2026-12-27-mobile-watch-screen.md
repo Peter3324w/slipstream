@@ -32,13 +32,13 @@ controls, info panel and options from that. Layout is CSS on `data-orientation`.
 
 Files: `src/mobile/autoHide.ts`, `src/mobile/format.ts`, `tests/mobile-player.test.mjs`
 
-- [ ] Failing tests for `createAutoHide({ hideAfterMs, onChange })` returning
+- [x] Failing tests for `createAutoHide({ hideAfterMs, onChange })` returning
   `{ show, toggle, hold, release, dispose }`: hides after 3000 ms; `show`
   restarts the clock; `toggle` hides and shows; `hold` stops the clock and
   `release` restarts it; holds count; nothing fires after `dispose`.
-- [ ] Failing test for `compactCount(n: number): string`: 950 is `950`, 6512 is
+- [x] Failing test for `compactCount(n: number): string`: 950 is `950`, 6512 is
   `6.5K`, 1200000 is `1.2M`.
-- [ ] Implement, run `node --test tests/mobile-player.test.mjs`, commit.
+- [x] Implement, run `node --test tests/mobile-player.test.mjs`, commit.
 
 ### Task 2: The overlay seam in App
 
@@ -48,14 +48,14 @@ Files: create `src/renderer/src/player/playerView.ts`; modify `App.tsx`,
 `FullscreenButton.tsx`, `useFullscreenControls.ts`, `display.ts` (drop the
 Android branches); delete `NowPlaying.tsx` and its CSS.
 
-- [ ] `App` takes `overlay?: (view: PlayerView) => ReactNode`, drawn in the stage.
-- [ ] Desktop and mobile typecheck, lint and tests pass.
+- [x] `App` takes `overlay?: (view: PlayerView) => ReactNode`, drawn in the stage.
+- [x] Desktop and mobile typecheck, lint and tests pass.
 
 ### Task 3: The phone player
 
 Files: create `src/mobile/player/MobilePlayer.tsx`, `PlayerOptions.tsx`,
 `icons.tsx`, `src/mobile/player.css`; modify `MobileApp.tsx`, `mobile.css`.
 
-- [ ] Controls, info panel, options sheet, both layouts, immersive landscape.
-- [ ] Typecheck, lint, tests and both builds pass. Commit and push to `dev`.
-- [ ] Build the APK for the user to try on the phone.
+- [x] Controls, info panel, options sheet, both layouts, immersive landscape.
+- [x] Typecheck, lint, tests and both builds pass. Commit and push to `dev`.
+- [ ] Build the APK when asked (skipped 2026-12-27 at the user's request).

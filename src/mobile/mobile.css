@@ -1,11 +1,7 @@
 /*
  * Phone layout. Loaded only by the mobile entry, so the desktop never sees it.
- * The desktop grid is three columns across one row; a phone in portrait has the
- * width for one, so the same areas stack instead.
+ * This file is the home screen; player.css is the watch screen.
  */
-
-/* No window to drag, and nothing for the drag regions to do. */
-.titlebar, .titlebar > *, .wordmark { -webkit-app-region: none; }
 
 /* Mobile has its own home and navigation, rather than a scaled desktop shell. */
 .mobile-shell {
@@ -72,7 +68,7 @@
 }
 .mobile-navigation button { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 56px; border-radius: 18px; color: var(--muted); font-size: 11px; }
 .mobile-navigation button[aria-current='page'] { color: var(--accent); }
-.mobile-shell button:focus-visible, .mobile-back:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.mobile-shell button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .mobile-library, .mobile-appearance { max-width: 540px; margin: 20px auto 0; }
 .mobile-library h1, .mobile-appearance h1 { font-size: 24px; margin: 0 0 22px; letter-spacing: -0.5px; }
 .mobile-empty { padding: 48px 14px; text-align: center; color: var(--muted); }
@@ -90,143 +86,6 @@
 .mobile-shell .channel-profile-actions { width: 100%; margin-left: 0; gap: 10px; }
 .mobile-shell .channel-profile-actions .btn { flex: 1 1 auto; min-height: 48px; height: auto; padding: 12px 16px; font-size: 15px; }
 .mobile-shell .channel-profile-avatar { width: 64px; height: 64px; font-size: 26px; }
-.mobile-player .app.is-browsing { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "titlebar" "stage"; }
-.mobile-player .app.is-browsing > .stage { grid-column: 1; aspect-ratio: auto; }
-.mobile-player .channel-profile-scroll { padding: 16px; }
-
-/* ------------------------------------------------------------------ player */
-
-/*
- * One layout decision, taken once by useOrientation, and two complete layouts
- * hung off it. Nothing here is keyed on a viewport height: a max-height
- * breakpoint was what left the portrait video slab inside a landscape frame,
- * which is a layout taller than the screen and therefore a clipped screen.
- */
-
-.mobile-player { position: relative; height: 100%; min-height: 0; }
-
-.mobile-player .app {
-  padding:
-    max(8px, env(safe-area-inset-top))
-    max(8px, env(safe-area-inset-right))
-    max(8px, env(safe-area-inset-bottom))
-    max(8px, env(safe-area-inset-left));
-  gap: 8px;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas: "titlebar" "stage" "chat";
-}
-
-/* The rail is a desktop idea, and these buttons only do something in a desktop
-   window. On a phone they are dead controls pretending the PC app is here. */
-.mobile-player .rail,
-.mobile-player .wordmark,
-.mobile-player .window-controls { display: none; }
-
-.mobile-player .titlebar { display: flex; gap: 6px; padding: 4px 8px; border-radius: 18px; }
-.mobile-back {
-  display: grid; place-items: center; flex: none;
-  width: 44px; height: 44px; border-radius: 50%;
-}
-.mobile-player .chat { width: auto; min-height: 0; }
-.mobile-player .placeholder { overflow-y: auto; place-content: start center; padding: 16px; gap: 10px; }
-.mobile-player .placeholder .glyph { display: none; }
-
-/* Portrait: a 16:9 slab of video, chat owns exactly the rest. */
-.mobile-player[data-orientation='portrait'] .stage:not(:fullscreen) { aspect-ratio: auto; }
-.mobile-player[data-orientation='portrait'] .stage:not(:fullscreen) .video-wrap {
-  flex: none;
-  aspect-ratio: 16 / 9;
-}
-
-/* Landscape: the video is the screen, and chat is a guest docked on the right.
-   Docked, not overlaid - the stage gives up the width, so the picture is never
-   underneath chat and never squashed by it. */
-.mobile-player[data-orientation='landscape'] .app {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "stage chat";
-}
-
-/* The only chrome left is a back button floating over the picture. */
-.mobile-player[data-orientation='landscape'] .titlebar {
-  position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  left: max(10px, env(safe-area-inset-left));
-  right: auto;
-  z-index: 30;
-  display: flex;
-  height: auto;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
-}
-.mobile-player[data-orientation='landscape'] .channel-form,
-.mobile-player[data-orientation='landscape'] .titlebar-actions,
-.mobile-player[data-orientation='landscape'] .now-playing { display: none; }
-.mobile-player[data-orientation='landscape'] .mobile-back {
-  background: rgb(0 0 0 / 55%);
-  color: #fff;
-  backdrop-filter: blur(10px);
-}
-.mobile-player[data-orientation='landscape'] .stage:not(:fullscreen) {
-  height: 100%;
-  aspect-ratio: auto;
-  border: 0;
-  border-radius: 14px;
-}
-.mobile-player[data-orientation='landscape'] .stage:not(:fullscreen) .video-wrap {
-  flex: 1;
-  aspect-ratio: auto;
-}
-
-/* 30% of the long edge, which is the default Xtra persists. Collapsed chat
-   shrinks to its strip and the stage takes the space back by itself. */
-.mobile-player[data-orientation='landscape'] .chat { width: clamp(200px, 30vw, 360px); }
-.mobile-player[data-orientation='landscape'] .app.chat-collapsed .chat { width: var(--strip-w); }
-
-/* A channel profile is not a stream: no chat to dock, so the page gets the lot. */
-.mobile-player[data-orientation='landscape'] .app.is-browsing {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "stage";
-}
-
-/* Native fullscreen (Android): the stage is the window, everything else gone. */
-.mobile-player.is-fullscreen .app {
-  padding: 0;
-  gap: 0;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "stage";
-}
-.mobile-player.is-fullscreen .titlebar,
-.mobile-player.is-fullscreen .now-playing,
-.mobile-player.is-fullscreen .chat { display: none; }
-.mobile-player.is-fullscreen .stage:not(:fullscreen),
-.mobile-player.is-fullscreen .stage:not(:fullscreen) .video-wrap {
-  aspect-ratio: auto;
-  border: 0;
-  border-radius: 0;
-}
-.mobile-player.is-fullscreen .stage:not(:fullscreen) .video-wrap { flex: 1; }
-
-/* Float the bar over the picture in fullscreen, so hiding it hands the space
-   back to the video instead of leaving a dead strip under it. */
-.mobile-player.is-fullscreen .stage .controls {
-  background: linear-gradient(to top, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0));
-  padding-top: 24px;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 25;
-  transition: opacity 0.22s var(--ease);
-}
-.mobile-player.is-fullscreen .stage.controls-hidden .controls {
-  opacity: 0;
-  pointer-events: none;
-}
 
 /* The shell itself on its side: the home content is a scroller, so it only
    needs the hero to stop eating the short viewport. */

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import type { ResolveResult } from '@shared/types'
 import { parseWatchInput, type WatchTarget } from '@shared/channel'
 import { Player } from './player/hls'
@@ -27,7 +27,7 @@ import { Placeholder } from './components/Placeholder'
 import { ChannelProfile } from './components/ChannelProfile'
 import { WindowControls } from './components/WindowControls'
 import { Titlebar } from './components/Titlebar'
-import { NowPlaying } from './components/NowPlaying'
+import type { PlayerView } from './player/playerView'
 import { StreamInfo } from './components/StreamInfo'
 import { bridgeReady, readFlag, RESOLVE_TIMEOUT_MS, tabBridge, withTimeout, writeFlag } from './lib/appHelpers'
 import { HELP_URL, openLink } from './onboarding/links'
@@ -58,6 +58,8 @@ const VOD_CHAT_NOTE = 'Replaying chat as it was said. Pause or seek and it follo
 interface AppProps {
   initialWatch?: string
   onHome?: () => void
+  /** The phone's own controls, drawn over the player in place of the desktop's. */
+  overlay?: ComponentType<PlayerView>
   /** Which tab this is, so main keeps each tab's stream apart. */
   slot?: string
   /** False while another tab is in front: shortcuts and title are left to it. */
@@ -72,7 +74,7 @@ interface AppProps {
 }
 
 export default function App({
-  initialWatch, onHome, slot = 'main', active = true, tabMuted = false, tabBar, onInfo, onOpenInNewTab
+  initialWatch, onHome, overlay: Overlay, slot = 'main', active = true, tabMuted = false, tabBar, onInfo, onOpenInNewTab
 }: AppProps = {}): React.JSX.Element {
   /** The tabbed desktop window, as opposed to the phone app's single player. */
   const desktop = tabBar !== undefined
@@ -105,7 +107,7 @@ export default function App({
   // Desktop: the mouse fades off a playing picture after 4 s of rest.
   const cursorIdle = useIdleCursor(stageRef, desktop && playing)
   const { dvr, resetDvr } = useDvrWindow(playerRef, videoRef, phase.kind === 'playing')
-  const { volume, muted, changeVolume, toggleMute } = useVolume(videoRef, tabMuted)
+  const { volume, muted, changeVolume, toggleMute } = useVolume(videoRef, tabMuted, !desktop)
   const [chatState, setChatState] = useState<ChatState>('idle')
   const [showJump, setShowJump] = useState(false)
   const { favourites, rows, mutateFavourites, setSavedFavourites: updateProfileFavourites } = useFavourites()
@@ -555,6 +557,9 @@ export default function App({
     if (channel) void mutateFavourites(isFavourite ? window.slipstream.favourites.remove : window.slipstream.favourites.add, channel)
   }
 
+  /** The phone leaves the player altogether; there is no idle player to go back to. */
+  const leave = (): void => { stop(); onHome?.() }
+
   const controls = (
     <Controls
       fullscreenTarget={stageRef}
@@ -617,7 +622,6 @@ export default function App({
       {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
         favourites={favourites} onFavouritesChange={updateProfileFavourites}
         onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}
-      {stream && !desktop && <NowPlaying stream={stream} />}
       {/* On desktop the area centres a box the exact shape of the picture, so the
           controls and the theatre card sit on the picture, not on black bars. */}
       <div className="video-area">
@@ -631,7 +635,7 @@ export default function App({
         )}
         {phase.kind === 'idle' && <Placeholder kind="idle" />}
         {phase.kind === 'resolving' && (
-          <Placeholder kind="resolving" channel={phase.channel} onCancel={cancel} />
+          <Placeholder kind="resolving" channel={phase.channel} onCancel={desktop ? cancel : leave} />
         )}
         {phase.kind === 'error' && (
           <Placeholder
@@ -657,7 +661,34 @@ export default function App({
         <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} />
       )}
 
-      {!desktop && controls}
+      {Overlay && (
+        <Overlay
+          stream={stream}
+          playing={playing}
+          dvr={dvr}
+          muted={muted}
+          levels={levels}
+          activeLevel={activeLevel}
+          pinnedLabel={pinnedLabel}
+          favourite={isFavourite}
+          chatShown={!layout.chatFolded}
+          chatClosed={chatClosed}
+          chatSync={chatSync}
+          emotesOn={emotesOn}
+          onLeave={leave}
+          onPlayPause={togglePlay}
+          onSeek={seek}
+          onSeekTo={(time) => playerRef.current?.seekTo(time)}
+          onJumpLive={jumpLive}
+          onToggleMute={toggleMute}
+          onPickQuality={pick}
+          onFavourite={toggleFavourite}
+          onToggleChat={layout.toggleChatPanel}
+          onChatConnection={chatClosed ? openChat : closeChat}
+          onToggleSync={toggleChatSync}
+          onToggleEmotes={() => setAllEmotes(!emotesOn)}
+        />
+      )}
       <StopConfirmation
         open={stopRequested}
         onCancel={() => setStopRequested(false)}
@@ -670,8 +701,7 @@ export default function App({
     <div
       className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${layout.railShown ? '' : 'rail-hidden'} ${inTheatre ? 'is-theatre' : ''} ${layout.railCollapsed ? 'rail-collapsed' : ''} ${layout.chatFolded ? 'chat-collapsed' : ''}`}
     >
-      <Titlebar
-        onBack={onHome ? () => { stop(); onHome() } : undefined}
+      {desktop && <Titlebar
         inputRef={inputRef}
         search={input}
         onSearch={setInput}
@@ -682,7 +712,7 @@ export default function App({
         chatShown={!layout.chatFolded}
         onChat={layout.toggleChatPanel}
         menu={menu}
-      />
+      />}
 
       {/* With tabs, the top row is the browser-style tab strip and the window
           buttons; the wordmark and search sit in the row below it. */}
@@ -693,7 +723,7 @@ export default function App({
         </div>
       )}
 
-      <Favourites
+      {desktop && <Favourites
         channels={rows}
         following={following}
         current={channel}
@@ -703,7 +733,7 @@ export default function App({
         onPickNewTab={onOpenInNewTab}
         onRemove={(login) => void mutateFavourites(window.slipstream.favourites.remove, login)}
         onAdd={(login) => void mutateFavourites(window.slipstream.favourites.add, login)}
-      />
+      />}
 
       {/* Desktop: the player fills the column and the past broadcasts sit below
           it, a scroll away; only their heading shows at rest. */}
@@ -717,7 +747,7 @@ export default function App({
       ) : stage}
 
       <ChatPane
-        menu={tabBar ? null : menu}
+        menu={null}
         logRef={logRef}
         state={chatState}
         channel={channel}
@@ -730,7 +760,8 @@ export default function App({
         vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
         vodState={vodChatState}
         signedIn={signedIn}
-        showSignIn={account.showSignIn}
+        // The phone cannot sign in yet, so it does not offer to.
+        showSignIn={desktop && account.showSignIn}
         canSend={canSend}
         onSend={(text) => chatRef.current?.say(text) ?? false}
         onSignIn={account.openSheet}

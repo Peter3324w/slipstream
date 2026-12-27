@@ -44,14 +44,6 @@ export function withTimeout<T>(work: Promise<T>, ms: number, message: string): P
   })
 }
 
-/** "recorded 3 days ago", for the VOD badge's tooltip. */
-export function vodAge(recordedAt: number | null | undefined): string {
-  if (!recordedAt) return 'A past broadcast'
-  const days = Math.floor((Date.now() - recordedAt) / 86_400_000)
-  if (days <= 0) return 'Recorded today'
-  return `Recorded ${days} day${days === 1 ? '' : 's'} ago`
-}
-
 /**
  * The preload bridge is all or nothing. If it failed to load there is no point
  * pretending the app works - say so, and say that it is a build problem, because

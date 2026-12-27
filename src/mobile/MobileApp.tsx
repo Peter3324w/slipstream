@@ -5,7 +5,8 @@ import App from '../renderer/src/App'
 import { ChevronRight, Palette, Play, Star } from '../renderer/src/components/Icons'
 import { ThemePicker } from '../renderer/src/components/ThemePicker'
 import { ChannelProfile } from '../renderer/src/components/ChannelProfile'
-import { displayBridge, FULLSCREEN_EVENT } from '../renderer/src/player/display'
+import { displayBridge } from '../renderer/src/player/display'
+import { MobilePlayer } from './player/MobilePlayer'
 import { useOrientation } from './useOrientation'
 
 type Tab = 'home' | 'favourites' | 'appearance'
@@ -36,23 +37,17 @@ export function MobileApp(): React.JSX.Element {
   })
   const search = useRef<HTMLInputElement>(null)
   const orientation = useOrientation()
-  const [playerFullscreen, setPlayerFullscreen] = useState(false)
 
+  // Watching on its side takes the whole display. Upright, and everywhere else
+  // in the app, the phone keeps its bars.
+  const immersive = watch !== null && orientation === 'landscape'
   useEffect(() => {
-    const onFullscreen = (event: Event): void => {
-      setPlayerFullscreen(Boolean((event as CustomEvent<boolean>).detail))
-    }
-    window.addEventListener(FULLSCREEN_EVENT, onFullscreen)
-    return () => window.removeEventListener(FULLSCREEN_EVENT, onFullscreen)
-  }, [])
+    void displayBridge()?.setImmersive(immersive)
+  }, [immersive])
 
-  // Leaving the player must also give the phone its bars and rotation back.
+  // Leaving the player also undoes a rotation asked for inside it.
   useEffect(() => {
-    if (watch) return
-    const bridge = displayBridge()
-    void bridge?.setImmersive(false)
-    void bridge?.setOrientation('unspecified')
-    setPlayerFullscreen(false)
+    if (!watch) void displayBridge()?.setOrientation('unspecified')
   }, [watch])
 
   useEffect(() => {
@@ -86,8 +81,8 @@ export function MobileApp(): React.JSX.Element {
     else { setProfileLogin(target.login); setTab('home') }
   }
 
-  if (watch) return <div className={`mobile-player${playerFullscreen ? ' is-fullscreen' : ''}`} data-orientation={orientation}>
-    <App initialWatch={watch} onHome={() => { setWatch(null); setTab('home') }} />
+  if (watch) return <div className="mobile-player" data-orientation={orientation}>
+    <App initialWatch={watch} overlay={MobilePlayer} onHome={() => { setWatch(null); setTab('home') }} />
   </div>
 
   const showIntroSearch = !searchUsed && favourites.length === 0 && !headerSearch
