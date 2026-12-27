@@ -5,6 +5,7 @@ import App from '../renderer/src/App'
 import { ChevronRight, Palette, Play, Star } from '../renderer/src/components/Icons'
 import { ThemePicker } from '../renderer/src/components/ThemePicker'
 import { ChannelProfile } from '../renderer/src/components/ChannelProfile'
+import { useFavourites } from '../renderer/src/lib/useFavourites'
 import { displayBridge } from '../renderer/src/player/display'
 import { MobilePlayer } from './player/MobilePlayer'
 import { PopupContext } from './player/popup'
@@ -35,7 +36,8 @@ export function MobileApp(): React.JSX.Element {
   const [profileLogin, setProfileLogin] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
-  const [favourites, setFavourites] = useState<string[]>([])
+  // The player's own store, so a heart tapped in either place shows in both.
+  const { favourites, setSavedFavourites } = useFavourites()
   const [headerSearch, setHeaderSearch] = useState(false)
   const [searchUsed, setSearchUsed] = useState(() => {
     try { return localStorage.getItem(SEARCH_USED_KEY) === '1' } catch { return false }
@@ -59,15 +61,6 @@ export function MobileApp(): React.JSX.Element {
     popped, shrink: () => setPopped(true), expand: () => setPopped(false)
   }), [popped])
   const play = (target: string): void => { setWatch(target); setPopped(false) }
-
-  useEffect(() => {
-    if (watchingFull) return
-    let active = true
-    void window.slipstream.favourites.list().then((items) => {
-      if (active) setFavourites(items)
-    }).catch(() => { if (active) setError('Could not load your favourites. Please try again.') })
-    return () => { active = false }
-  }, [watchingFull])
 
   const focusSearch = (): void => {
     // Mount the input before focusing it, still within the user's tap so the
@@ -122,7 +115,7 @@ export function MobileApp(): React.JSX.Element {
             {searchForm(false)}
           </section>}
           {profileLogin ? <ChannelProfile key={profileLogin} login={profileLogin}
-            favourites={favourites} onFavouritesChange={setFavourites}
+            favourites={favourites} onFavouritesChange={setSavedFavourites}
             onWatchLive={() => play(profileLogin)} onPickVod={(id) => play(`videos/${id}`)} /> : favourites.length > 0 ? <section className="mobile-library">
               <h1>Favourites</h1>{favouriteChannels}
             </section> : <section className="mobile-get-started">
@@ -136,7 +129,7 @@ export function MobileApp(): React.JSX.Element {
           {favourites.length ? favouriteChannels : <div className="mobile-empty">
             <span aria-hidden="true"><Star size={28} /></span>
             <h2>Your favourites belong here</h2>
-            <p>Add a channel to favourites from the chat options while watching.</p>
+            <p>Tap the heart on a channel while you watch it.</p>
             <button className="mobile-text-button" onClick={focusSearch}>Find a channel</button>
           </div>}
         </section>}
