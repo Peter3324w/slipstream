@@ -366,9 +366,16 @@ export default function App({
         'Twitch did not answer within 60 seconds.'
       )
     } catch {
-      return // the stream is still playing; a failed refresh is not worth a teardown
+      // The stream is still playing; a failed refresh is not worth a teardown.
+      if (targetRef.current === target) playerRef.current?.refreshFailed()
+      return
     }
     if (targetRef.current !== target) return
+    // Twitch could not be reached, which says nothing about the stream itself.
+    if (!result.ok && (result.reason === 'error' || result.reason === 'streamlink_missing')) {
+      playerRef.current?.refreshFailed()
+      return
+    }
     if (result.ok) {
       if (target.kind === 'channel') {
         // Recreating the player erases the DVR and forces anyone watching behind

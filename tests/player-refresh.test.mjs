@@ -119,3 +119,56 @@ test('renewal waits for fresh playlist fragments before allowing segment downloa
   assert.equal(hls.bufferingEnabled, true)
   player.destroy()
 })
+
+const fail = (hls) => hls.handlers.get(FakeHls.Events.ERROR)(null, { fatal: true, type: 'network', details: 'levelLoadError' })
+
+test('a dropped line keeps retrying once video has played, instead of ending the stream', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const { player, hls } = setup()
+  hls.handlers.get(FakeHls.Events.FRAG_LOADED)()
+  for (let i = 0; i < 10; i++) { fail(hls); t.mock.timers.tick(2000) }
+  assert.equal(hls.destroyed, false)
+  assert.equal(hls.starts.length, 10)
+  t.mock.timers.tick(120_000)
+  fail(hls)
+  assert.equal(hls.destroyed, true)
+  player.destroy()
+})
+
+test('a stream that never delivered anything still gives up after three failures', () => {
+  const { hls } = setup()
+  fail(hls); fail(hls)
+  assert.equal(hls.destroyed, false)
+  fail(hls)
+  assert.equal(hls.destroyed, true)
+})
+
+test('expired URLs are reported again after a refresh that could not get through', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let refreshes = 0
+  const { player, hls } = setup(() => refreshes++)
+  const expired = () => hls.handlers.get(FakeHls.Events.ERROR)(null, { response: { code: 403 } })
+  expired()
+  player.refreshFailed()
+  t.mock.timers.tick(2000)
+  assert.equal(hls.starts.length, 1)
+  expired()
+  assert.equal(refreshes, 2)
+  player.destroy()
+})
+
+test('LIVE keeps the cushion; a VOD still seeks to its end', () => {
+  const { player, hls, video } = setup()
+  video.seekable = { length: 1, start: () => 0, end: () => 100 }
+  hls.latestLevelDetails = { live: true }
+  hls.liveSyncPosition = 80
+  video.currentTime = 40
+  player.seekToLive()
+  assert.equal(video.currentTime, 80)
+  player.seekTo(99)
+  assert.equal(video.currentTime, 80)
+  hls.latestLevelDetails = { live: false }
+  player.seekTo(99)
+  assert.equal(video.currentTime, 99)
+  player.destroy()
+})

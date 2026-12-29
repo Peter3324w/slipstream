@@ -28,12 +28,28 @@ export interface PlayerEvents {
 export const BACK_BUFFER_SECONDS = 120
 
 /**
- * Fatal network errors in a row before the player says so instead of trying again.
- * hls.js has already retried each request by the time one is fatal, so this is not
- * the patience for a bad connection - it is the line between that and a request
- * that will never succeed, which used to look like a VOD loading forever.
+ * How far behind the newest segment a live channel is played. All of it is
+ * downloaded ahead of the picture, so this is also how long the connection can
+ * drop before anything freezes. Twitch's playlist only lists the last 28s, which
+ * is the ceiling; the few seconds left over are the time to fetch the first one.
+ */
+export const LIVE_CUSHION_SECONDS = 24
+
+/**
+ * Fatal network errors in a row before the player says so instead of trying again,
+ * when nothing has ever arrived. hls.js has already retried each request by the
+ * time one is fatal, so this is a request that will never succeed, which used to
+ * look like a VOD loading forever.
  */
 const MAX_NETWORK_FAILURES = 3
+
+/**
+ * Once video has arrived the requests are known to be good, so a failure is the
+ * connection. Three strikes there took about 9 seconds and threw away a buffer
+ * that would have outlasted the drop; keep trying for this long instead.
+ */
+const DROPPED_LINE_PATIENCE_MS = 120_000
+const RETRY_DELAY_MS = 2_000
 
 /**
  * Twitch names its renditions on the EXT-X-MEDIA lines, not on EXT-X-STREAM-INF,
@@ -81,6 +97,9 @@ export class Player {
   private objectUrl: string | null = null
   private staleReported = false
   private networkFailures = 0
+  /** When the last segment arrived; null until the first one of this load. */
+  private lastSegmentAt: number | null = null
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
 
   constructor(
     private readonly video: HTMLVideoElement,
@@ -102,11 +121,14 @@ export class Player {
     this.destroy()
     this.staleReported = false
     this.networkFailures = 0
+    this.lastSegmentAt = null
 
     const hls = new Hls({
       enableWorker: true,
       backBufferLength: this.small ? 6 : BACK_BUFFER_SECONDS,
-      ...(this.small ? { maxBufferLength: 8, maxMaxBufferLength: 12 } : {}),
+      ...(this.small
+        ? { maxBufferLength: 8, maxMaxBufferLength: 12 }
+        : { liveSyncDuration: LIVE_CUSHION_SECONDS }),
       // Twitch is plain HLS, not LL-HLS; asking for low-latency mode only adds work.
       lowLatencyMode: false,
       // Start on the highest rendition rather than ramping up from 160p.
@@ -136,6 +158,7 @@ export class Player {
 
     hls.on(Hls.Events.FRAG_LOADED, () => {
       this.networkFailures = 0
+      this.lastSegmentAt = Date.now()
     })
 
     hls.on(Hls.Events.ERROR, (_e, data) => {
@@ -151,8 +174,13 @@ export class Player {
 
       switch (data.type) {
         case Hls.ErrorTypes.NETWORK_ERROR:
-          if (++this.networkFailures < MAX_NETWORK_FAILURES) {
-            hls.startLoad()
+          if (this.lastSegmentAt === null) {
+            if (++this.networkFailures < MAX_NETWORK_FAILURES) {
+              hls.startLoad()
+              break
+            }
+          } else if (Date.now() - this.lastSegmentAt < DROPPED_LINE_PATIENCE_MS) {
+            this.retryLater()
             break
           }
           this.events.onError(`Could not reach the video (${data.details}). Check the connection and try again.`)
@@ -173,6 +201,23 @@ export class Player {
     hls.attachMedia(this.video)
   }
 
+  /** Load again in a moment. What is already buffered keeps playing meanwhile. */
+  private retryLater(): void {
+    clearTimeout(this.retryTimer)
+    this.retryTimer = setTimeout(() => this.hls?.startLoad(), RETRY_DELAY_MS)
+  }
+
+  /**
+   * The re-resolve onStale asked for did not get through. Without this the expired
+   * URLs are never reported again, and the stream stops for good at the end of
+   * the buffer: retrying them brings the same 403, which asks once more.
+   */
+  refreshFailed(): void {
+    if (!this.hls) return
+    this.staleReported = false
+    this.retryLater()
+  }
+
   /** -1 restores automatic bitrate selection. */
   setLevel(index: number): void {
     if (this.hls) this.hls.currentLevel = index
@@ -187,6 +232,7 @@ export class Player {
     // Validate every rendition first: never leave ABR using a mix of old and new tokens.
     if (replacements.some((url) => !url)) return false
 
+    clearTimeout(this.retryTimer)
     hls.stopLoad()
     hls.levels.forEach((level, index) => {
       level.url[0] = replacements[index]!
@@ -215,13 +261,18 @@ export class Player {
    * `start` is not zero and does not stay put - hls.js trims to backBufferLength,
    * so the floor crawls forward as the stream runs. The bar has to be drawn
    * against this moving window, not against a fixed duration.
+   *
+   * On a live channel `end` is where LIVE means, the cushion's distance behind the
+   * newest segment. Going past it only trades the cushion for freezes.
    */
   seekableWindow(): { start: number; end: number; current: number } {
     const s = this.video.seekable
     const b = this.video.buffered
     const start = s.length ? s.start(0) : b.length ? b.start(0) : 0
     const end = s.length ? s.end(s.length - 1) : b.length ? b.end(b.length - 1) : 0
-    return { start, end, current: this.video.currentTime }
+    const current = this.video.currentTime
+    const live = this.livePosition()
+    return { start, end: live === null ? end : Math.max(current, Math.min(end, live)), current }
   }
 
   seekTo(time: number): void {
@@ -238,9 +289,15 @@ export class Player {
     return this.hls?.playingDate?.getTime() ?? null
   }
 
+  /** Where a live channel is meant to be playing. Null for a VOD, or before a playlist. */
+  private livePosition(): number | null {
+    return this.hls?.latestLevelDetails?.live ? this.hls.liveSyncPosition : null
+  }
+
+  /** Never to the last buffered frame: with nothing ahead of it, any hiccup freezes. */
   seekToLive(): void {
-    const seekable = this.video.seekable
-    if (seekable.length) this.video.currentTime = seekable.end(seekable.length - 1)
+    const { end, current } = this.seekableWindow()
+    if (end > current) this.video.currentTime = end
   }
 
   /**
@@ -255,6 +312,7 @@ export class Player {
   }
 
   destroy(): void {
+    clearTimeout(this.retryTimer)
     this.hls?.destroy()
     this.hls = null
     if (this.objectUrl) {
