@@ -326,3 +326,60 @@
   color: var(--text);
 }
 .stage-vod-meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; color: var(--muted); }
+
+/* The stream in the corner of a channel's page (components/MiniPlayer.tsx).
+   It is the player's own video area, lifted out of the hidden player. */
+.app.is-browsing .stage.has-mini > .video-area {
+  display: block;
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 25;
+  width: clamp(240px, 30cqw, 400px);
+  aspect-ratio: var(--video-ar);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.55);
+  animation: mini-in 0.18s var(--ease);
+}
+.stage.has-mini .video-wrap { border-radius: 11px; }
+/* The last row of broadcasts can scroll clear of it. */
+.stage.has-mini > .channel-profile-scroll { padding-bottom: 270px; }
+@keyframes mini-in { from { opacity: 0; transform: translateY(12px); } }
+
+.mini { position: absolute; inset: 0; z-index: 20; }
+.mini-open { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mini-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 11px; }
+.mini-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+}
+.mini-btn:hover { background: rgb(0 0 0 / 0.9); }
+.mini-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mini-close { top: 8px; right: 8px; width: 30px; height: 30px; }
+.mini-play { top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.mini-name {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 22px 12px 9px;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mini-btn, .mini-name { opacity: 0; transition: opacity 0.15s, background 0.15s; }
+.mini:hover > *, .mini:has(:focus-visible) > *, .stage.is-paused .mini > * { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .app.is-browsing .stage.has-mini > .video-area { animation: none; }
+}

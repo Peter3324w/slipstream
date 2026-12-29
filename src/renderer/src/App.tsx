@@ -18,6 +18,7 @@ import { useEmoteSettings } from './chat/useEmoteSettings'
 import { ChatPane } from './components/ChatPane'
 import { StageVods } from './components/StageVods'
 import { Controls } from './components/Controls'
+import { MiniPlayer } from './components/MiniPlayer'
 import { StopConfirmation } from './components/StopConfirmation'
 import { MemoryHud } from './components/MemoryHud'
 import { ChatMenu } from './components/ChatMenu'
@@ -106,7 +107,7 @@ export default function App({
   const { levels, setLevels, activeLevel, setActiveLevel, pinnedLabel, setPinnedLabel, pinnedRef, pick } = useQuality(playerRef)
   const [playing, setPlaying] = useState(false)
   // Desktop: the mouse fades off a playing picture after 4 s of rest.
-  const cursorIdle = useIdleCursor(stageRef, desktop && playing)
+  const cursorIdle = useIdleCursor(stageRef, desktop && playing && !profileLogin)
   const { dvr, resetDvr } = useDvrWindow(playerRef, videoRef, phase.kind === 'playing')
   const { volume, muted, changeVolume, toggleMute } = useVolume(videoRef, tabMuted, !desktop)
   const [chatState, setChatState] = useState<ChatState>('idle')
@@ -545,7 +546,7 @@ export default function App({
     requestStop,
     toggleHud: () => setHudVisible((v) => !v),
     resetZoom,
-    toggleTheatre: desktop ? toggleTheatre : undefined,
+    toggleTheatre: desktop && !profileLogin ? toggleTheatre : undefined,
     leaveTheatre: desktop && layout.theatre ? toggleTheatre : undefined
   })
 
@@ -554,19 +555,35 @@ export default function App({
   const stream = phase.kind === 'playing' ? phase.stream : null
   const vod = stream?.kind === 'vod'
   useVodResume(videoRef, stream?.video?.id)
+  /** A channel's page is open and the stream plays on in its corner. */
+  const mini = desktop && profileLogin !== null && stream !== null
   const browse = (raw: string): void => {
     const target = parseWatchInput(raw)
     if (!target || target.kind === 'vod') { void start(raw); return }
-    stop()
+    if (!mini) stop()
     setInput(target.login)
     setProfileLogin(target.login)
   }
 
-  /** From the picture or name on the player: the page is a normal-window one. */
+  /** From the picture or name on the player. The stream shrinks to the corner. */
   const openProfile = (login: string): void => {
     if (document.fullscreenElement) void document.exitFullscreen()
     if (inTheatre) toggleTheatre()
-    browse(login)
+    resetZoom()
+    setInput(login)
+    setProfileLogin(login)
+  }
+  const expandMini = (): void => setProfileLogin(null)
+  /** Ends the stream but stays on the page. */
+  const closeMini = (): void => { stop(); setProfileLogin(profileLogin) }
+  // Asked for what is already in the corner: bring it back rather than reload it.
+  const watchFromProfile = (login: string): void => {
+    if (mini && !vod && stream.channel.login === login) expandMini()
+    else void start(login)
+  }
+  const pickFromProfile = (id: string): void => {
+    if (mini && stream.video?.id === id) expandMini()
+    else void start(`videos/${id}`)
   }
 
   const isFavourite = channel !== null && favourites.includes(channel)
@@ -635,10 +652,10 @@ export default function App({
   )
 
   const stage = (
-    <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' ? '' : ' no-video'}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}${cursorIdle ? ' is-idle' : ''}`} ref={stageRef}>
+    <main className={`stage glass-frame${desktop ? ' is-desktop' : ''}${inTheatre ? ' is-theatre' : ''}${playing ? '' : ' is-paused'}${phase.kind === 'playing' && !profileLogin ? '' : ' no-video'}${mini ? ' has-mini' : ''}${fullscreenControlsHidden && !stopRequested ? ' controls-hidden' : ''}${cursorIdle ? ' is-idle' : ''}`} ref={stageRef}>
       {profileLogin && <div className="channel-profile-scroll"><ChannelProfile key={profileLogin} login={profileLogin}
         favourites={favourites} onFavouritesChange={updateProfileFavourites}
-        onWatchLive={() => void start(profileLogin)} onPickVod={(id) => void start(`videos/${id}`)} /></div>}
+        onWatchLive={() => watchFromProfile(profileLogin)} onPickVod={pickFromProfile} /></div>}
       {/* On desktop the area centres a box the exact shape of the picture, so the
           controls and the theatre card sit on the picture, not on black bars. */}
       <div className="video-area">
@@ -667,7 +684,10 @@ export default function App({
           />
         )}
         {hudVisible && <MemoryHud />}
-        {desktop && controls}
+        {desktop && !mini && controls}
+        {mini && (
+          <MiniPlayer name={stream.channel.author} playing={playing} onPlayPause={togglePlay} onExpand={expandMini} onClose={closeMini} />
+        )}
       </div>
       </div>
       {/* Theatre: the card hangs from the player's top edge, not the picture's. */}
@@ -709,7 +729,7 @@ export default function App({
       <StopConfirmation
         open={stopRequested}
         onCancel={() => setStopRequested(false)}
-        onConfirm={stop}
+        onConfirm={mini ? closeMini : stop}
       />
     </main>
   )
