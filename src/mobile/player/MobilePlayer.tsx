@@ -23,19 +23,20 @@ const HIDE_AFTER_MS = 3000
  */
 export function MobilePlayer(view: PlayerView): React.JSX.Element {
   const { stream, onLeave } = view
-  const { popped, shrink, expand } = useContext(PopupContext)
+  const { popped, shrink, expand, openChannel } = useContext(PopupContext)
   if (popped) return <PopupPlayer view={view} onExpand={expand} />
-  if (stream) return <Watching key={stream.video?.id ?? stream.channel.login} view={view} stream={stream} onShrink={shrink} />
+  if (stream) return <Watching key={stream.video?.id ?? stream.channel.login} view={view} stream={stream} onShrink={shrink} onChannel={openChannel} />
   // Loading, offline or failed: App draws the message, this is the way out.
   return <div className="mp is-waiting">
     <button className="mp-button" data-back aria-label="Leave the stream" onClick={onLeave}><ChevronDown /></button>
   </div>
 }
 
-function Watching({ view, stream, onShrink }: {
+function Watching({ view, stream, onShrink, onChannel }: {
   view: PlayerView
   stream: ResolvedStream
   onShrink: () => void
+  onChannel: (login: string) => void
 }): React.JSX.Element {
   const [visible, setVisible] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -127,14 +128,17 @@ function Watching({ view, stream, onShrink }: {
       </div>
 
       <section className="mp-info" aria-label="Channel">
-        {summary?.avatar
-          ? <img className="mp-avatar" src={summary.avatar} alt="" decoding="async" />
-          : <span className="mp-avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>}
-        <div className="mp-info-text">
-          <strong>{name}</strong>
-          {title && <p>{title}</p>}
-          <small>{[live ? null : recorded(stream.video?.recordedAt), game].filter(Boolean).join(' · ')}</small>
-        </div>
+        <button className="mp-channel" disabled={!stream.channel.login} aria-label={`${name}: channel and past broadcasts`}
+          onClick={() => onChannel(stream.channel.login)}>
+          {summary?.avatar
+            ? <img className="mp-avatar" src={summary.avatar} alt="" decoding="async" />
+            : <span className="mp-avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>}
+          <div className="mp-info-text">
+            <strong>{name}</strong>
+            {title && <p>{title}</p>}
+            <small>{[live ? null : recorded(stream.video?.recordedAt), game].filter(Boolean).join(' · ')}</small>
+          </div>
+        </button>
         <button className={`mp-favourite${view.favourite ? ' is-on' : ''}`} aria-pressed={view.favourite}
           aria-label={view.favourite ? 'Remove from favourites' : 'Add to favourites'} onClick={view.onFavourite}>
           <Heart size={20} filled={view.favourite} />

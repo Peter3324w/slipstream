@@ -65,7 +65,9 @@ export function MobileApp(): React.JSX.Element {
   }, [watchingFull])
 
   const popup = useMemo(() => ({
-    popped, shrink: () => setPopped(true), expand: () => setPopped(false)
+    popped, shrink: () => setPopped(true), expand: () => setPopped(false),
+    // The stream carries on in the pop-up, over the channel's page.
+    openChannel: (login: string) => { setProfileLogin(login); setTab('home'); setPopped(true) }
   }), [popped])
   const play = (target: string): void => { setWatch(target); setPopped(false) }
 

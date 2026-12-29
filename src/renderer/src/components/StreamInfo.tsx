@@ -22,6 +22,8 @@ interface Props {
   variant: 'bar' | 'card'
   favourite: boolean
   onFavourite: () => void
+  /** Open the channel's page: its past broadcasts, and a way back to the live. */
+  onProfile: (login: string) => void
 }
 
 // Shared by every StreamInfo, so switching between the bar and the theatre
@@ -74,7 +76,7 @@ export function recorded(at: number | null | undefined): string {
   return `Recorded ${days} day${days === 1 ? '' : 's'} ago`
 }
 
-export function StreamInfo({ stream, variant, favourite, onFavourite }: Props): React.JSX.Element {
+export function StreamInfo({ stream, variant, favourite, onFavourite, onProfile }: Props): React.JSX.Element {
   const summary = useSummary(stream.channel.login)
   const live = stream.kind === 'live'
   const name = stream.channel.author
@@ -82,16 +84,27 @@ export function StreamInfo({ stream, variant, favourite, onFavourite }: Props): 
   const game = stream.channel.category || summary?.game || ''
   const viewers = live ? summary?.viewers ?? null : null
 
+  const { login } = stream.channel
+  // Without a login (a VOD whose lookup failed) there is no page to open.
+  const link = {
+    disabled: !login,
+    onClick: () => onProfile(login),
+    title: login ? `See ${name}'s channel and past broadcasts` : undefined
+  }
+
+  // Out of the tab order: the name beside it is the same link.
   const picture = (
-    <span className="stream-avatar-wrap">
+    <button className="stream-avatar-wrap" {...link} tabIndex={-1} aria-hidden="true">
       {summary?.avatar ? (
         <img className="stream-avatar" src={summary.avatar} alt="" decoding="async" />
       ) : (
         <span className="stream-avatar stream-avatar-blank">{name.charAt(0).toUpperCase()}</span>
       )}
       {variant === 'bar' && <span className={`stream-badge ${live ? '' : 'is-vod'}`}>{live ? 'LIVE' : 'VOD'}</span>}
-    </span>
+    </button>
   )
+
+  const nameLink = <button className="stream-name" {...link}>{name}</button>
 
   const heart = (
     <button className={`stream-fav ${favourite ? 'is-on' : ''}`} onClick={onFavourite}
@@ -106,7 +119,7 @@ export function StreamInfo({ stream, variant, favourite, onFavourite }: Props): 
       <div className="stream-card">
         {picture}
         <div className="stream-text">
-          <div className="stream-name">{name}</div>
+          {nameLink}
           {title && <div className="stream-title" title={title}>{title}</div>}
           <div className="stream-sub">
             {live
@@ -123,7 +136,7 @@ export function StreamInfo({ stream, variant, favourite, onFavourite }: Props): 
     <div className="stream-bar">
       {picture}
       <div className="stream-text">
-        <div className="stream-name">{name}</div>
+        {nameLink}
         {title && <div className="stream-title" title={title}>{title}</div>}
         {game && <div className="stream-game">{game}</div>}
       </div>

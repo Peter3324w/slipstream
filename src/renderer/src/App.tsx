@@ -562,6 +562,13 @@ export default function App({
     setProfileLogin(target.login)
   }
 
+  /** From the picture or name on the player: the page is a normal-window one. */
+  const openProfile = (login: string): void => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    if (inTheatre) toggleTheatre()
+    browse(login)
+  }
+
   const isFavourite = channel !== null && favourites.includes(channel)
   const toggleFavourite = (): void => {
     if (channel) void mutateFavourites(isFavourite ? window.slipstream.favourites.remove : window.slipstream.favourites.add, channel)
@@ -665,10 +672,10 @@ export default function App({
       </div>
       {/* Theatre: the card hangs from the player's top edge, not the picture's. */}
       {desktop && stream && inTheatre && (
-        <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} />
+        <StreamInfo stream={stream} variant="card" favourite={isFavourite} onFavourite={toggleFavourite} onProfile={openProfile} />
       )}
       {desktop && stream && !inTheatre && (
-        <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} />
+        <StreamInfo stream={stream} variant="bar" favourite={isFavourite} onFavourite={toggleFavourite} onProfile={openProfile} />
       )}
 
       {Overlay && (

@@ -106,6 +106,8 @@
 .mp-info { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--surface); color: var(--text); transform: translateY(-8px); }
 .mobile-player[data-orientation='portrait'] .mp-info { position: absolute; top: 100%; left: 0; right: 0; border-bottom: 1px solid var(--stroke); }
 .mobile-player[data-orientation='landscape'] .mp-info { transform: translateY(8px); }
+.mp-channel { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.mp-channel:active:not(:disabled) { opacity: 0.7; }
 .mp-avatar { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--card-2); color: var(--accent); font-weight: 700; }
 .mp-info-text { flex: 1; min-width: 0; }
 .mp-info-text strong { display: block; font-size: 15px; }
