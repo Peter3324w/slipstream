@@ -38,7 +38,7 @@ export function useFullscreenControls(target: RefObject<HTMLElement | null>): bo
     const busy = (): boolean => {
       const controls = bar()
       const hovered = window.matchMedia('(hover: hover)').matches && !!controls?.matches(':hover')
-      return dragging || hovered ||
+      return dragging || hovered || !!stage.querySelector('.stage-menu') ||
         !!controls?.querySelector(':focus-visible, [role="menu"]')
     }
     const schedule = (): void => {
@@ -68,13 +68,14 @@ export function useFullscreenControls(target: RefObject<HTMLElement | null>): bo
     const down = (event: PointerEvent): void => {
       const el = event.target
       // Chat over the picture counts as the bar: using it is not a tap on the video.
-      if (el instanceof Element && el.closest('.controls, .chat')) {
+      if (el instanceof Element && el.closest('.controls, .chat, .stage-menu')) {
         dragging = true
         wake()
         return
       }
       // Tapping the picture is the toggle; a tap on the bar never is.
-      if (!fullscreen()) return
+      // The right button opens the menu instead.
+      if (!fullscreen() || event.button !== 0) return
       if (hiddenNow) wake()
       else {
         clear()

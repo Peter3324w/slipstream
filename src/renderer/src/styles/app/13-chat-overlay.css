@@ -69,3 +69,10 @@
 @media (prefers-reduced-motion: reduce) {
   .chat.is-overlay .overlay-bar, .chat.is-overlay .chat-foot { transition: none; }
 }
+
+/* The fullscreen right-click menu (components/StageMenu.tsx), above the chat. */
+.stage-menu { position: absolute; inset: 0; z-index: 40; -webkit-app-region: no-drag; }
+.stage-menu .menu { right: auto; bottom: auto; min-width: 230px; outline: none; }
+.stage-menu .menu-item { font-size: 13px; }
+.stage-menu .menu-item:focus-visible { background: var(--card); color: var(--text); outline: none; }
+.stage-menu .hint b { margin-right: 10px; color: var(--accent); font-weight: 600; }

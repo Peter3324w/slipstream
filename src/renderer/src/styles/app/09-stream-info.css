@@ -254,9 +254,9 @@
   -webkit-app-region: drag;
 }
 
-/* The theatre and fullscreen chat buttons are filled while they are on. */
-.ctl-toggle.is-on,
-.ctl-toggle.is-on:hover { background: #fff; color: #000; }
+/* The theatre button is filled while theatre mode is on. */
+.ctl-theatre.is-on,
+.ctl-theatre.is-on:hover { background: #fff; color: #000; }
 
 /* Past broadcasts below the player card (components/StageVods.tsx), reached by
    scrolling .stage-scroll. */

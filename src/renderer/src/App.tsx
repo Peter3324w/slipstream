@@ -20,6 +20,7 @@ import { ChatPane } from './components/ChatPane'
 import { StageVods } from './components/StageVods'
 import { Controls } from './components/Controls'
 import { MiniPlayer } from './components/MiniPlayer'
+import { StageMenu } from './components/StageMenu'
 import { StopConfirmation } from './components/StopConfirmation'
 import { MemoryHud } from './components/MemoryHud'
 import { ChatMenu } from './components/ChatMenu'
@@ -602,8 +603,6 @@ export default function App({
       fullscreenTarget={stageRef}
       theatre={layout.theatre}
       onTheatre={desktop ? toggleTheatre : undefined}
-      chatOverlay={chatOverlay.showing}
-      onChatOverlay={chatOverlay.fullscreen ? chatOverlay.toggle : undefined}
       ready={phase.kind === 'playing'}
       vod={vod}
       storyboard={stream ? stream.video?.storyboard : null}
@@ -730,6 +729,15 @@ export default function App({
           onToggleSync={toggleChatSync}
           onToggleEmotes={() => setAllEmotes(!emotesOn)}
         />
+      )}
+      {chatOverlay.fullscreen && (
+        <StageMenu target={stageRef} items={[
+          { label: 'Chat over the video', hint: 'C', checked: chatOverlay.showing, run: chatOverlay.toggle },
+          { label: playing ? 'Pause' : 'Play', hint: 'Space', separated: true, run: togglePlay },
+          { label: muted ? 'Unmute' : 'Mute', hint: 'M', run: toggleMute },
+          ...(vod ? [] : [{ label: 'Jump to live', hint: 'L', run: jumpLive }]),
+          { label: 'Exit fullscreen', hint: 'Esc', separated: true, run: () => void document.exitFullscreen().catch(() => undefined) }
+        ]} />
       )}
       <StopConfirmation
         open={stopRequested}
