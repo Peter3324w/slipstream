@@ -37,12 +37,15 @@ async function signedInNearExpiry(_t, refreshToken = 'r1') {
 }
 const tokenFile = () => join(dir, 'auth', 'tokens.bin')
 
+/** Restoring starts a refresh without waiting for it; the tests do wait. */
+const restore = async () => { await auth.restoreSession(); await auth.pendingRefresh() }
+
 beforeEach(() => auth.__reset())
 
 test('a refresh rotates the token and saves the new one to disk', async (t) => {
   await signedInNearExpiry(t)
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ access_token: 'a1', refresh_token: 'r2', expires_in: 14400 })))
-  await auth.restoreSession() // near expiry: refreshes once
+  await restore() // near expiry: refreshes once
   assert.equal(auth.status().state, 'signed_in')
   assert.equal((await auth.accessToken())?.token, 'a1')
   assert.equal(JSON.parse(readFileSync(tokenFile(), 'utf8')).refreshToken, 'r2')
@@ -51,7 +54,7 @@ test('a refresh rotates the token and saves the new one to disk', async (t) => {
 test('concurrent refresh() calls make exactly one request', async (t) => {
   await signedInNearExpiry(t)
   t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed') })
-  await auth.restoreSession() // offline: refresh fails, session kept
+  await restore() // offline: refresh fails, session kept
   let calls = 0
   t.mock.method(globalThis, 'fetch', async () => {
     calls++
@@ -69,7 +72,7 @@ test('concurrent refresh() calls make exactly one request', async (t) => {
 test('offline at launch keeps the session and its file', async (t) => {
   await signedInNearExpiry(t)
   t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed') })
-  await auth.restoreSession()
+  await restore()
   assert.equal(auth.status().state, 'signed_in')
   assert.ok(existsSync(tokenFile()))
   // The access token has not lapsed, so chat can still use it.
@@ -79,7 +82,7 @@ test('offline at launch keeps the session and its file', async (t) => {
 test('a Twitch 5xx keeps the session', async (t) => {
   await signedInNearExpiry(t)
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ status: 503, message: 'unavailable' }), { status: 503 }))
-  await auth.restoreSession()
+  await restore()
   assert.equal(auth.status().state, 'signed_in')
   assert.ok(existsSync(tokenFile()))
 })
@@ -87,7 +90,39 @@ test('a Twitch 5xx keeps the session', async (t) => {
 test('Twitch refusing the refresh token does sign out', async (t) => {
   await signedInNearExpiry(t)
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ status: 400, message: 'Invalid refresh token' }), { status: 400 }))
-  await auth.restoreSession()
+  await restore()
   assert.equal(auth.status().state, 'error')
   assert.equal(existsSync(tokenFile()), false)
+})
+
+test('a refused token leaves a note of why, without the token in it', async (t) => {
+  await signedInNearExpiry(t)
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ status: 400, message: 'Invalid refresh token' }), { status: 400 }))
+  await restore()
+  const note = readFileSync(join(dir, 'auth', 'last-sign-out.json'), 'utf8')
+  assert.equal(JSON.parse(note).reason, 'Invalid refresh token')
+  assert.ok(!note.includes('r1') && !note.includes('a0'))
+})
+
+test('a 400 about anything else keeps the session', async (t) => {
+  await signedInNearExpiry(t)
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ status: 400, message: 'missing client id' }), { status: 400 }))
+  await restore()
+  assert.equal(auth.status().state, 'signed_in')
+  assert.ok(existsSync(tokenFile()))
+})
+
+test('a slow reply does not hold up launch, and quitting can wait for it', async (t) => {
+  await signedInNearExpiry(t)
+  let answer
+  t.mock.method(globalThis, 'fetch', () => new Promise((resolve) => { answer = resolve }))
+  await auth.restoreSession() // returns although Twitch has not answered
+  assert.equal(auth.status().state, 'signed_in')
+  const pending = auth.pendingRefresh()
+  assert.ok(pending)
+  answer(new Response(JSON.stringify({ access_token: 'a1', refresh_token: 'r2', expires_in: 14400 })))
+  assert.equal(await pending, true)
+  assert.equal(JSON.parse(readFileSync(tokenFile(), 'utf8')).refreshToken, 'r2')
+  assert.equal(existsSync(tokenFile() + '.new'), false)
+  assert.equal(auth.pendingRefresh(), null)
 })

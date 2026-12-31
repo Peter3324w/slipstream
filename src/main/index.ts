@@ -31,6 +31,7 @@ import {
   followedLive,
   initAuth,
   loadClientId,
+  pendingRefresh,
   restoreSession,
   setClientId,
   signOut,
@@ -438,6 +439,17 @@ if (!app.requestSingleInstanceLock()) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
+  })
+
+  // Closed in the middle of renewing the sign-in: the reply holds the only copy
+  // of the new token, so give it a few seconds to arrive and be saved.
+  let waited = false
+  app.on('will-quit', (event) => {
+    const refresh = pendingRefresh()
+    if (!refresh || waited) return
+    waited = true
+    event.preventDefault()
+    void Promise.race([refresh, new Promise((done) => setTimeout(done, 8000))]).finally(() => app.quit())
   })
 
   app.on('window-all-closed', () => {

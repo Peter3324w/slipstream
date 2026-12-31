@@ -1,4 +1,4 @@
-import { readFile, writeFile, rm, mkdir } from 'node:fs/promises'
+import { readFile, writeFile, rename, rm, mkdir } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { AUTH_SCOPES, type AuthStatus, type TwitchUser } from '@shared/types'
 
@@ -19,6 +19,12 @@ const TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
 const VALIDATE_URL = 'https://id.twitch.tv/oauth2/validate'
 const REVOKE_URL = 'https://id.twitch.tv/oauth2/revoke'
 const HELIX_USERS = 'https://api.twitch.tv/helix/users'
+
+/**
+ * Long on purpose. Twitch spends the refresh token when it gets the request, so
+ * giving up on a slow reply throws away the only copy of its replacement.
+ */
+const REFRESH_TIMEOUT_MS = 90_000
 
 const SCOPES = AUTH_SCOPES.join(' ')
 
@@ -147,7 +153,10 @@ async function saveTokens(next: StoredTokens): Promise<void> {
   }
   try {
     await mkdir(dirname(tokenPath()), { recursive: true })
-    await writeFile(tokenPath(), crypto.encrypt(JSON.stringify(next)))
+    // Written beside it, then swapped in: a crash halfway leaves the old file whole.
+    const partial = `${tokenPath()}.new`
+    await writeFile(partial, crypto.encrypt(JSON.stringify(next)))
+    await rename(partial, tokenPath())
     persistent = true
   } catch {
     persistent = false
@@ -157,6 +166,12 @@ async function saveTokens(next: StoredTokens): Promise<void> {
 async function clearTokens(): Promise<void> {
   tokens = null
   await rm(tokenPath(), { force: true }).catch(() => undefined)
+}
+
+/** Why Twitch ended the last session, for working out an unexpected sign-out. Holds no token. */
+async function noteSignOut(httpStatus: number, reason: string): Promise<void> {
+  const note = JSON.stringify({ at: new Date().toISOString(), status: httpStatus, reason })
+  await writeFile(join(userDataDir, 'auth', 'last-sign-out.json'), note).catch(() => undefined)
 }
 
 export async function restoreSession(): Promise<void> {
@@ -174,17 +189,18 @@ export async function restoreSession(): Promise<void> {
   }
   // Refresh eagerly if it is close to expiry, so the first send does not fail.
   // Offline at launch is fine: the session stays, and the next use retries.
-  if (tokens.expiresAt - Date.now() < 10 * 60_000) await refresh()
+  // Not waited for, so a slow line cannot hold up the window.
+  if (tokens.expiresAt - Date.now() < 10 * 60_000) void refresh()
 }
 
 // ------------------------------------------------------------------ http
 
-async function form(url: string, fields: Record<string, string>): Promise<unknown> {
+async function form(url: string, fields: Record<string, string>, timeoutMs = 20_000): Promise<unknown> {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(fields).toString(),
-    signal: AbortSignal.timeout(20_000)
+    signal: AbortSignal.timeout(timeoutMs)
   })
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok) {
@@ -335,6 +351,9 @@ export function refresh(): Promise<boolean> {
   return refreshing
 }
 
+/** The refresh in flight, if any. Quitting waits for it: its reply cannot be asked for twice. */
+export const pendingRefresh = (): Promise<boolean> | null => refreshing
+
 async function doRefresh(): Promise<boolean> {
   if (!tokens?.refreshToken || !clientId) return false
   const used = tokens.refreshToken
@@ -343,7 +362,7 @@ async function doRefresh(): Promise<boolean> {
       client_id: clientId,
       grant_type: 'refresh_token',
       refresh_token: tokens.refreshToken
-    })) as { access_token: string; refresh_token?: string; expires_in: number }
+    }, REFRESH_TIMEOUT_MS)) as { access_token: string; refresh_token?: string; expires_in: number }
 
     await saveTokens({
       ...tokens,
@@ -355,14 +374,15 @@ async function doRefresh(): Promise<boolean> {
   } catch (err) {
     // No answer (offline, a timeout, Twitch down) says nothing about the
     // session: keep it and try again on the next use. Only Twitch refusing
-    // the token itself (400 invalid / 401) ends it.
-    const httpStatus = (err as { status?: number }).status
-    if (httpStatus !== 400 && httpStatus !== 401) return false
+    // the token itself (400 "Invalid refresh token" / 401) ends it.
+    const { status: httpStatus, reason = '' } = err as { status?: number; reason?: string }
+    if (httpStatus !== 401 && !(httpStatus === 400 && /invalid refresh token/i.test(reason))) return false
     // Signed out or in again meanwhile: that newer session is not this one.
     if (tokens?.refreshToken !== used) return tokens !== null
     // A refresh token Twitch will not honour is worse than none: it makes every
     // later call fail silently. Drop the session and ask for a fresh sign-in.
     await clearTokens()
+    await noteSignOut(httpStatus, reason)
     lastError = 'Your Twitch session expired. Sign in again.'
     push()
     return false
