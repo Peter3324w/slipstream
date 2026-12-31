@@ -4,6 +4,7 @@ import { parseWatchInput, type WatchTarget } from '@shared/channel'
 import { Player } from './player/hls'
 import { useVideoZoom } from './player/zoom'
 import { useFullscreenControls } from './player/useFullscreenControls'
+import { useChatOverlay } from './player/useChatOverlay'
 import { useIdleCursor } from './player/useIdleCursor'
 import { useQuality } from './player/useQuality'
 import { useDvrWindow } from './player/useDvrWindow'
@@ -87,6 +88,8 @@ export default function App({
   const wrapRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLElement>(null)
   const fullscreenControlsHidden = useFullscreenControls(stageRef)
+  const chatPaneRef = useRef<HTMLElement>(null)
+  const chatOverlay = useChatOverlay(stageRef, chatPaneRef, desktop)
   const zoom = useVideoZoom(wrapRef, videoRef)
   const resetZoom = zoom.reset
   useVideoAspect(videoRef, stageRef)
@@ -540,7 +543,7 @@ export default function App({
     // A VOD has no live edge; L would jump to its last second.
     jumpLive: () => { if (!vodRef.current) jumpLive() },
     toggleMute,
-    toggleChat,
+    toggleChat: chatOverlay.fullscreen ? chatOverlay.toggle : toggleChat,
     // In theatre, B brings the favourites back the way the toolbar button does.
     toggleRail: layout.toggleRail,
     requestStop,
@@ -599,6 +602,8 @@ export default function App({
       fullscreenTarget={stageRef}
       theatre={layout.theatre}
       onTheatre={desktop ? toggleTheatre : undefined}
+      chatOverlay={chatOverlay.showing}
+      onChatOverlay={chatOverlay.fullscreen ? chatOverlay.toggle : undefined}
       ready={phase.kind === 'playing'}
       vod={vod}
       storyboard={stream ? stream.video?.storyboard : null}
@@ -736,7 +741,7 @@ export default function App({
 
   return (
     <div
-      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${layout.railShown ? '' : 'rail-hidden'} ${inTheatre ? 'is-theatre' : ''} ${layout.railCollapsed ? 'rail-collapsed' : ''} ${layout.chatFolded ? 'chat-collapsed' : ''}`}
+      className={`app ${tabBar ? 'has-tabs' : ''} ${profileLogin ? 'is-browsing' : ''} ${layout.railShown ? '' : 'rail-hidden'} ${inTheatre ? 'is-theatre' : ''} ${layout.railCollapsed ? 'rail-collapsed' : ''} ${layout.chatFolded && !chatOverlay.showing ? 'chat-collapsed' : ''}`}
     >
       {desktop && <Titlebar
         inputRef={inputRef}
@@ -784,11 +789,13 @@ export default function App({
       ) : stage}
 
       <ChatPane
+        paneRef={chatPaneRef}
+        overlay={chatOverlay.showing ? { awake: !fullscreenControlsHidden, onClose: chatOverlay.toggle } : null}
         menu={null}
         logRef={logRef}
         state={chatState}
         channel={channel}
-        collapsed={layout.chatFolded}
+        collapsed={layout.chatFolded && !chatOverlay.showing}
         onToggleCollapsed={layout.toggleChatPanel}
         showJump={showJump}
         onJump={() => listRef.current?.jumpToLatest()}
@@ -797,8 +804,9 @@ export default function App({
         vod={phase.kind === 'playing' && phase.stream.kind === 'vod'}
         vodState={vodChatState}
         signedIn={signedIn}
-        // The phone cannot sign in yet, so it does not offer to.
-        showSignIn={desktop && account.showSignIn}
+        // The phone cannot sign in yet, so it does not offer to. Nor does
+        // fullscreen: the sign-in sheet would open behind the picture.
+        showSignIn={desktop && account.showSignIn && !chatOverlay.showing}
         canSend={canSend}
         onSend={(text) => chatRef.current?.say(text) ?? false}
         onSignIn={account.openSheet}

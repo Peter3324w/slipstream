@@ -1,0 +1,71 @@
+/* Chat over the fullscreen picture (player/useChatOverlay.ts). The normal chat
+   panel, moved into the stage: position, size and --overlay-fill are set on the
+   element by components/ChatOverlayFrame.tsx. Part of app.css. */
+
+.app .stage > .chat.is-overlay {
+  /* Over video in every theme: white on black, whatever the app wears. */
+  --text: #fff;
+  --text-2: #fff;
+  --muted: rgb(255 255 255 / 0.75);
+  position: absolute;
+  z-index: 30;
+  right: auto;
+  bottom: auto;
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* Small: the rounding also cuts the corner grips out of reach. */
+  border-radius: 8px;
+  background: rgb(0 0 0 / var(--overlay-fill, 0));
+  box-shadow: none;
+  transition: none;
+  -webkit-app-region: no-drag;
+}
+
+/* With little or no background, the outline is what keeps words readable. */
+.chat.is-overlay .msg,
+.chat.is-overlay .msg-system {
+  text-shadow: 0 0 2px #000, 0 1px 3px rgb(0 0 0 / 0.9);
+}
+.chat.is-overlay .chat-log { scrollbar-color: transparent transparent; }
+.chat.is-overlay.is-awake .chat-log { scrollbar-color: rgb(255 255 255 / 0.4) transparent; }
+
+/* The bar keeps its space when hidden, so messages never jump. */
+.overlay-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 38px;
+  padding: 0 6px 0 12px;
+  background: rgb(0 0 0 / 0.7);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.overlay-name { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; }
+.overlay-fill { font-size: 11px; color: var(--muted); cursor: default; }
+.chat.is-overlay .overlay-fill input[type='range'] { width: 72px; background: rgb(255 255 255 / 0.3); }
+.overlay-bar .ctl:hover { background: rgb(255 255 255 / 0.15); }
+
+/* Bar, message box and outline show and hide with the player's controls. */
+.chat.is-overlay .overlay-bar,
+.chat.is-overlay .chat-foot { opacity: 0; transition: opacity 0.22s var(--ease); }
+.chat.is-overlay:is(:focus-within, .is-awake) :is(.overlay-bar, .chat-foot) { opacity: 1; }
+.chat.is-overlay:is(:focus-within, .is-awake) { outline: 1px solid rgb(255 255 255 / 0.25); }
+
+.overlay-grip { position: absolute; z-index: 6; touch-action: none; }
+.overlay-grip.is-n, .overlay-grip.is-s { left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.overlay-grip.is-e, .overlay-grip.is-w { top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.overlay-grip.is-ne, .overlay-grip.is-nw, .overlay-grip.is-se, .overlay-grip.is-sw { width: 16px; height: 16px; }
+.overlay-grip.is-n, .overlay-grip.is-ne, .overlay-grip.is-nw { top: 0; }
+.overlay-grip.is-s, .overlay-grip.is-se, .overlay-grip.is-sw { bottom: 0; }
+.overlay-grip.is-e, .overlay-grip.is-ne, .overlay-grip.is-se { right: 0; }
+.overlay-grip.is-w, .overlay-grip.is-nw, .overlay-grip.is-sw { left: 0; }
+.overlay-grip.is-ne, .overlay-grip.is-sw { cursor: nesw-resize; }
+.overlay-grip.is-nw, .overlay-grip.is-se { cursor: nwse-resize; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat.is-overlay .overlay-bar, .chat.is-overlay .chat-foot { transition: none; }
+}

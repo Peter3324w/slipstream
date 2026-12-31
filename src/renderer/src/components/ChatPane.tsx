@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react'
 import type { ChatState } from '@/chat/irc'
 import type { VodChatState } from '@/chat/vodChat'
 import { ChatInput } from './ChatInput'
+import { ChatOverlayFrame } from './ChatOverlayFrame'
 import { ChevronLeft, ChevronRight } from './Icons'
 
 interface Props {
@@ -28,6 +29,9 @@ interface Props {
   canSend: boolean
   onSend: (text: string) => boolean
   onSignIn: () => void
+  paneRef?: RefObject<HTMLElement | null>
+  /** Set while chat floats over the fullscreen picture instead of sitting beside it. */
+  overlay?: { awake: boolean; onClose: () => void } | null
 }
 
 const LABEL: Record<ChatState, string> = {
@@ -67,8 +71,9 @@ export function ChatPane(props: Props): React.JSX.Element {
     : props.closed || props.state === 'idle' || props.state === 'closed'
 
   return (
-    <aside className="chat glass-panel">
-      <div className="chat-head">
+    <aside className={`chat glass-panel${props.overlay ? ' is-overlay' : ''}${props.overlay?.awake ? ' is-awake' : ''}`} ref={props.paneRef}>
+      {props.overlay && props.paneRef && <ChatOverlayFrame pane={props.paneRef} onClose={props.overlay.onClose} />}
+      {!props.overlay && <div className="chat-head">
         <button className="panel-toggle" type="button" onClick={props.onToggleCollapsed}
           onKeyDown={(event) => event.stopPropagation()}
           title={props.collapsed ? 'Expand chat' : 'Collapse chat'}
@@ -87,7 +92,7 @@ export function ChatPane(props: Props): React.JSX.Element {
           </>
         )}
         {props.menu}
-      </div>
+      </div>}
 
       <div className="chat-body">
         {/* Always mounted: the message list binds to this node once, at startup. */}

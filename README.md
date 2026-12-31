@@ -33,6 +33,8 @@ Twitch Interactive, Inc.
 - **Hide** chat (off screen, socket alive) is different from **Close** (socket dropped, message
   nodes freed, nothing downloaded)
 - The header shows bytes received, so the cost of leaving emotes on is a number rather than a claim
+- **Chat over a fullscreen video**: drag it anywhere, resize it from any edge, and set its background
+  from none to solid
 
 **Favourites**
 - A local list with live status, viewer count and category — **no login required**
@@ -75,7 +77,7 @@ or build it yourself with `npm run dist` — see [Development](#development).
 | `←` `→` | seek ∓10s |
 | `L` | jump to the live edge |
 | `M` | mute |
-| `C` | show / hide chat |
+| `C` | show / hide chat; in fullscreen, chat over the video |
 | `B` | show / hide favourites |
 | `X` | ask before stopping video and chat; No cancels |
 | `F2` | per-process memory readout |

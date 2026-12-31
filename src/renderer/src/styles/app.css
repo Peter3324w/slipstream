@@ -13,3 +13,4 @@
 @import './app/10-multiview.css'; /* multi-view: up to nine streams in one tab */
 @import './app/11-onboarding.css'; /* the welcome card, the tour, the support card */
 @import './app/12-more-apps.css'; /* the More apps sheet */
+@import './app/13-chat-overlay.css'; /* chat over the fullscreen picture */

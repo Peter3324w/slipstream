@@ -1,7 +1,7 @@
 import type { Storyboard } from '@shared/types'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { QualityLevel } from '@/player/hls'
-import { Layers, Pause, Play, Stop, Volume, VolumeOff, Theatre } from './Icons'
+import { ChatBubble, Layers, Pause, Play, Stop, Volume, VolumeOff, Theatre } from './Icons'
 import { DvrBar } from './DvrBar'
 import { FullscreenButton } from './FullscreenButton'
 
@@ -10,6 +10,9 @@ interface Props {
   /** Desktop only: theatre mode hides the favourites column. */
   theatre?: boolean
   onTheatre?: () => void
+  /** Fullscreen only: chat drawn over the picture. */
+  chatOverlay?: boolean
+  onChatOverlay?: () => void
   ready: boolean
   playing: boolean
   onPlayPause: () => void
@@ -118,8 +121,15 @@ export function Controls(props: Props): React.JSX.Element {
         />
       </div>
 
+      {props.onChatOverlay && (
+        <button className={`ctl ctl-toggle ${props.chatOverlay ? 'is-on' : ''}`} onClick={props.onChatOverlay}
+          title={props.chatOverlay ? 'Hide chat  (C)' : 'Chat over the video  (C)'} aria-pressed={props.chatOverlay} aria-label="Chat over the video">
+          <ChatBubble size={16} />
+        </button>
+      )}
+
       {props.onTheatre && (
-        <button className={`ctl ctl-theatre ${props.theatre ? 'is-on' : ''}`} onClick={props.onTheatre}
+        <button className={`ctl ctl-toggle ${props.theatre ? 'is-on' : ''}`} onClick={props.onTheatre}
           title={props.theatre ? 'Leave theatre mode  (T or Esc)' : 'Theatre mode  (T)'} aria-pressed={props.theatre} aria-label="Theatre mode">
           <Theatre size={16} />
         </button>

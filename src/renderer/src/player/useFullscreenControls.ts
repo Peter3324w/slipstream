@@ -67,7 +67,8 @@ export function useFullscreenControls(target: RefObject<HTMLElement | null>): bo
 
     const down = (event: PointerEvent): void => {
       const el = event.target
-      if (el instanceof Element && el.closest('.controls')) {
+      // Chat over the picture counts as the bar: using it is not a tap on the video.
+      if (el instanceof Element && el.closest('.controls, .chat')) {
         dragging = true
         wake()
         return
