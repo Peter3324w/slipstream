@@ -9,7 +9,7 @@ import { useSyncedState } from './useSyncedState'
  * layout. The one exception is chat's show/hide, which is per tab and not saved.
  */
 export function useLayout(desktop: boolean) {
-  const [theatre, setTheatre] = useSyncedState(THEATRE_KEY, () => readFlag(THEATRE_KEY))
+  const [theatre, setTheatre] = useSyncedState(THEATRE_KEY, () => sessionStorage.getItem(THEATRE_KEY) === '1')
   const [railVisible, setRailVisible] = useSyncedState(RAIL_KEY, () => localStorage.getItem(RAIL_KEY) !== '0')
   const [railCollapsed, setRailCollapsed] = useSyncedState(RAIL_COLLAPSED_KEY, () => readFlag(RAIL_COLLAPSED_KEY))
   const [chatCollapsed, setChatCollapsed] = useSyncedState(CHAT_COLLAPSED_KEY, () => readFlag(CHAT_COLLAPSED_KEY))
@@ -17,7 +17,7 @@ export function useLayout(desktop: boolean) {
 
   const toggleTheatre = useCallback((): void => {
     setTheatre((v) => {
-      writeFlag(THEATRE_KEY, !v)
+      sessionStorage.setItem(THEATRE_KEY, v ? '0' : '1')
       return !v
     })
   }, [setTheatre])
