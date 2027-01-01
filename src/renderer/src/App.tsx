@@ -73,12 +73,14 @@ interface AppProps {
   /** The tab bar, drawn above the player and chat. */
   tabBar?: ReactNode
   onInfo?: (info: TabInfo) => void
+  /** The phone: whether it is held sideways, its fullscreen, and how to turn it back. */
+  phone?: { sideways: boolean; turnUpright?: () => void }
   /** Ctrl+click or middle-click on a favourite. */
   onOpenInNewTab?: (login: string) => void
 }
 
 export default function App({
-  initialWatch, onHome, overlay: Overlay, slot = 'main', active = true, tabMuted = false, tabBar, onInfo, onOpenInNewTab
+  initialWatch, onHome, overlay: Overlay, slot = 'main', active = true, tabMuted = false, tabBar, onInfo, phone, onOpenInNewTab
 }: AppProps = {}): React.JSX.Element {
   /** The tabbed desktop window, as opposed to the phone app's single player. */
   const desktop = tabBar !== undefined
@@ -90,7 +92,6 @@ export default function App({
   const stageRef = useRef<HTMLElement>(null)
   const fullscreenControlsHidden = useFullscreenControls(stageRef)
   const chatPaneRef = useRef<HTMLElement>(null)
-  const chatOverlay = useChatOverlay(stageRef, chatPaneRef, desktop)
   const zoom = useVideoZoom(wrapRef, videoRef)
   const resetZoom = zoom.reset
   useVideoAspect(videoRef, stageRef)
@@ -120,6 +121,16 @@ export default function App({
   const following = useFollowing()
   const layout = useLayout(desktop)
   const { inTheatre, toggleTheatre, toggleChat, showChat } = layout
+  // The phone's chat button hides chat wherever it is, over the video included.
+  const chatOverlay = useChatOverlay(stageRef, chatPaneRef, desktop ? undefined : !!phone?.sideways, !desktop && layout.chatFolded)
+  /** From the fullscreen menu. Hidden chat comes back, over the video. */
+  const toggleChatOver = (): void => {
+    if (!desktop && layout.chatFolded) {
+      layout.toggleChatPanel()
+      if (chatOverlay.on) return
+    }
+    chatOverlay.toggle()
+  }
   /** Chat held back to the frame on screen, so pausing or rewinding moves it too. */
   const [chatSync, setChatSync] = useState(() => !readFlag(CHAT_SYNC_OFF_KEY))
 
@@ -731,12 +742,14 @@ export default function App({
         />
       )}
       {chatOverlay.fullscreen && (
-        <StageMenu target={stageRef} items={[
-          { label: 'Chat over the video', hint: 'C', checked: chatOverlay.showing, run: chatOverlay.toggle },
+        <StageMenu target={stageRef} touch={!desktop} items={[
+          { label: 'Chat over the video', hint: 'C', checked: chatOverlay.showing, run: toggleChatOver },
           { label: playing ? 'Pause' : 'Play', hint: 'Space', separated: true, run: togglePlay },
           { label: muted ? 'Unmute' : 'Mute', hint: 'M', run: toggleMute },
           ...(vod ? [] : [{ label: 'Jump to live', hint: 'L', run: jumpLive }]),
-          { label: 'Exit fullscreen', hint: 'Esc', separated: true, run: () => void document.exitFullscreen().catch(() => undefined) }
+          ...(desktop
+            ? [{ label: 'Exit fullscreen', hint: 'Esc', separated: true, run: () => void document.exitFullscreen().catch(() => undefined) }]
+            : phone?.turnUpright ? [{ label: 'Exit fullscreen', separated: true, run: phone.turnUpright }] : [])
         ]} />
       )}
       <StopConfirmation
@@ -798,7 +811,11 @@ export default function App({
 
       <ChatPane
         paneRef={chatPaneRef}
-        overlay={chatOverlay.showing ? { awake: !fullscreenControlsHidden, onClose: chatOverlay.toggle } : null}
+        overlay={chatOverlay.showing ? {
+          awake: desktop && !fullscreenControlsHidden,
+          touch: !desktop,
+          onClose: desktop ? chatOverlay.toggle : layout.toggleChatPanel
+        } : null}
         menu={null}
         logRef={logRef}
         state={chatState}

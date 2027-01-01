@@ -46,6 +46,23 @@
 .mobile-player[data-orientation='portrait'] .app.chat-collapsed .chat { width: auto; }
 .mobile-player .app.chat-collapsed .chat-body { display: flex; }
 
+/* Chat over the picture (app/13-chat-overlay.css), for fingers. While its bar
+   is hidden nothing on it can be hit by accident: the first touch shows it. */
+.chat.is-overlay { -webkit-user-select: none; user-select: none; }
+.chat.is-overlay:not([data-touched]) :is(.overlay-bar, .overlay-grip) { pointer-events: none; }
+.chat.is-overlay .overlay-bar { height: 44px; padding-right: 0; }
+.chat.is-overlay .overlay-bar .ctl { display: grid; place-items: center; width: 44px; height: 44px; }
+/* The top edge is the bar's; the sides and the bottom are wide enough to grab. */
+.chat.is-overlay :is(.overlay-grip.is-n, .overlay-grip.is-ne, .overlay-grip.is-nw) { display: none; }
+.chat.is-overlay :is(.overlay-grip.is-e, .overlay-grip.is-w) { top: 44px; bottom: 32px; width: 18px; }
+.chat.is-overlay .overlay-grip.is-s { left: 32px; right: 32px; height: 14px; }
+.chat.is-overlay :is(.overlay-grip.is-se, .overlay-grip.is-sw) { width: 32px; height: 32px; }
+/* Not only a look: Chrome moves a finger's touch to the nearest thing with a
+   pressed style, so without one a grip's touch went to the seek bar beside it. */
+.chat.is-overlay .overlay-grip:active { background: rgb(255 255 255 / 0.2); }
+.chat.is-overlay .overlay-bar:active { background: rgb(0 0 0 / 0.85); }
+.stage-menu .menu-item { min-height: 44px; }
+
 /* Offline or failed: there is no chat to read, so the message gets the screen. */
 .mobile-player .app:has(.placeholder.is-error, .channel-profile-overlay) {
   grid-template-columns: minmax(0, 1fr);

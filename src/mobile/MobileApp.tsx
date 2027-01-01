@@ -9,7 +9,7 @@ import { useFavourites } from '../renderer/src/lib/useFavourites'
 import { displayBridge } from '../renderer/src/player/display'
 import { MobilePlayer } from './player/MobilePlayer'
 import { PopupContext } from './player/popup'
-import { freeRotation } from './player/rotation'
+import { canTurn, freeRotation, turnPhone } from './player/rotation'
 import { useOrientation } from './useOrientation'
 
 declare global {
@@ -76,7 +76,10 @@ export function MobileApp(): React.JSX.Element {
   useEffect(() => {
     window.slipstreamBack = () => {
       const sheet = document.querySelector<HTMLDialogElement>('dialog[open]')
+      const holdMenu = document.querySelector('.stage-menu')
       if (sheet) sheet.close()
+      // The same as tapping beside the press-and-hold menu.
+      else if (holdMenu) holdMenu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
       // The player's own way back, whichever it is showing: the down arrow.
       else if (watchingFull) document.querySelector<HTMLButtonElement>('[data-back]')?.click()
       else if (tab !== 'home') setTab('home')
@@ -185,7 +188,8 @@ export function MobileApp(): React.JSX.Element {
   return <>
     {!watchingFull && home}
     {watch && <div className="mobile-player" data-orientation={popped ? 'popup' : orientation}>
-      <PopupContext value={popup}><App initialWatch={watch} overlay={MobilePlayer} onHome={leave} /></PopupContext>
+      <PopupContext value={popup}><App initialWatch={watch} overlay={MobilePlayer}
+        phone={{ sideways: immersive, turnUpright: canTurn() ? () => void turnPhone('portrait') : undefined }} onHome={leave} /></PopupContext>
     </div>}
   </>
 }

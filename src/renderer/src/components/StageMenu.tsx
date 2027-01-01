@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { pressAndHold } from '@/player/pressAndHold'
 
 export interface StageMenuItem {
   label: string
@@ -14,11 +15,13 @@ export interface StageMenuItem {
 interface Props {
   /** The fullscreen element; a right-click anywhere in it opens the menu. */
   target: RefObject<HTMLElement | null>
+  /** The phone: press and hold opens it, and there are no keys to hint at. */
+  touch?: boolean
   items: StageMenuItem[]
 }
 
-/** The fullscreen right-click menu. Mounted only while the target is fullscreen. */
-export function StageMenu({ target, items }: Props): React.JSX.Element | null {
+/** The fullscreen right-click (on the phone, press-and-hold) menu. Mounted only while the target is fullscreen. */
+export function StageMenu({ target, touch = false, items }: Props): React.JSX.Element | null {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const menu = useRef<HTMLDivElement>(null)
 
@@ -27,11 +30,16 @@ export function StageMenu({ target, items }: Props): React.JSX.Element | null {
     if (!stage) return
     const open = (event: MouseEvent): void => {
       event.preventDefault()
-      setAt({ x: event.clientX, y: event.clientY })
+      // Android may send this for a long press too; pressAndHold has that one.
+      if (!touch) setAt({ x: event.clientX, y: event.clientY })
     }
     stage.addEventListener('contextmenu', open)
-    return () => stage.removeEventListener('contextmenu', open)
-  }, [target])
+    const stopHold = touch ? pressAndHold(stage, (x, y) => setAt({ x, y })) : undefined
+    return () => {
+      stage.removeEventListener('contextmenu', open)
+      stopHold?.()
+    }
+  }, [target, touch])
 
   // Opened near an edge, it moves back until all of it is on screen.
   useLayoutEffect(() => {
@@ -71,7 +79,7 @@ export function StageMenu({ target, items }: Props): React.JSX.Element | null {
               role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked}
               onClick={() => { setAt(null); item.run() }}>
               <span>{item.label}</span>
-              <span className="hint">{item.checked && <b>On</b>}{item.hint}</span>
+              <span className="hint">{item.checked && <b>On</b>}{!touch && item.hint}</span>
             </button>
           </Fragment>
         ))}

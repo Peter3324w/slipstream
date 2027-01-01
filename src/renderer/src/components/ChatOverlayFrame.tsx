@@ -1,12 +1,17 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { drag, fit, GRIPS, loadBox, loadFill, saveBox, saveFill, type Box, type Grip, type Screen } from '@/player/chatOverlayBox'
 import { Close } from './Icons'
 
 interface Props {
   /** The chat panel this frames; its position and background are set on it. */
   pane: RefObject<HTMLElement | null>
+  /** The phone, where there is no mouse to hover with. */
+  touch: boolean
   onClose: () => void
 }
+
+/** How long the bar stays after the last touch on the chat. */
+const TOUCH_HIDE_MS = 3000
 
 const screenNow = (): Screen => ({ width: window.innerWidth, height: window.innerHeight })
 
@@ -15,7 +20,7 @@ const screenNow = (): Screen => ({ width: window.innerWidth, height: window.inne
  * edges and corners that resize it. A drag writes straight to the panel's
  * style: going through React would redraw the whole player on every move.
  */
-export function ChatOverlayFrame({ pane, onClose }: Props): React.JSX.Element {
+export function ChatOverlayFrame({ pane, touch, onClose }: Props): React.JSX.Element {
   const [fill, setFill] = useState(() => loadFill(localStorage))
   const box = useRef<Box | null>(null)
   const held = useRef<{ grip: Grip; x: number; y: number; from: Box } | null>(null)
@@ -46,6 +51,47 @@ export function ChatOverlayFrame({ pane, onClose }: Props): React.JSX.Element {
   useLayoutEffect(() => {
     pane.current?.style.setProperty('--overlay-fill', String(fill / 100))
   }, [pane, fill])
+
+  // Touch's version of hovering: a touch on the chat shows its bar, and a touch
+  // anywhere else hides it at once. Written straight to the panel, like a drag.
+  useEffect(() => {
+    const el = pane.current
+    if (!touch || !el) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const hide = (): void => { el.removeAttribute('data-touched') }
+    const show = (): void => { el.setAttribute('data-touched', '') }
+    const hideSoon = (): void => {
+      clearTimeout(timer)
+      timer = setTimeout(hide, TOUCH_HIDE_MS)
+    }
+    let waking = false
+    const down = (event: Event): void => {
+      clearTimeout(timer)
+      waking = !el.hasAttribute('data-touched')
+      if (event.target instanceof Node && el.contains(event.target)) show()
+      else hide()
+    }
+    // The touch that brings the bar back must not also press what appears under
+    // it. The hidden bar lets touches through, so those land on the panel itself.
+    const end = (event: TouchEvent): void => {
+      if (waking && event.target === el && event.cancelable) event.preventDefault()
+    }
+    // Shown to begin with, so a chat just turned on can be seen to move.
+    show()
+    hideSoon()
+    el.addEventListener('touchend', end, { passive: false })
+    document.addEventListener('pointerdown', down, true)
+    document.addEventListener('pointerup', hideSoon, true)
+    document.addEventListener('pointercancel', hideSoon, true)
+    return () => {
+      clearTimeout(timer)
+      hide()
+      el.removeEventListener('touchend', end)
+      document.removeEventListener('pointerdown', down, true)
+      document.removeEventListener('pointerup', hideSoon, true)
+      document.removeEventListener('pointercancel', hideSoon, true)
+    }
+  }, [pane, touch])
 
   const grab = (grip: Grip) => ({
     onPointerDown: (event: PointerEvent<HTMLElement>): void => {

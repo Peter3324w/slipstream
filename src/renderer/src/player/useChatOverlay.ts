@@ -4,6 +4,12 @@ import { useSyncedState } from '@/lib/useSyncedState'
 
 const ON_KEY = 'slipstream.chatOverlay'
 
+/** An Android WebView older than 133 has no moveBefore; there the log loses its scroll position. */
+function move(parent: Element, el: Element, before: Node | null): void {
+  if ('moveBefore' in parent) parent.moveBefore(el, before)
+  else (parent as Element).insertBefore(el, before)
+}
+
 /**
  * Chat over the fullscreen picture.
  *
@@ -12,23 +18,29 @@ const ON_KEY = 'slipstream.chatOverlay'
  * moveBefore keeps its scroll position and focus. (A popover does show above a
  * fullscreen element, but Chromium makes it inert: nothing in it can be clicked.)
  * `showing` is on only in fullscreen; the choice itself is saved.
+ *
+ * The phone never uses the browser's fullscreen: there, held sideways is
+ * fullscreen, and the caller says so with `sideways` (undefined on desktop).
  */
 export function useChatOverlay(
   stage: RefObject<HTMLElement | null>,
   pane: RefObject<HTMLElement | null>,
-  enabled: boolean
-): { fullscreen: boolean; showing: boolean; toggle: () => void } {
+  sideways?: boolean,
+  hidden = false
+): { fullscreen: boolean; on: boolean; showing: boolean; toggle: () => void } {
   const [on, setOn] = useSyncedState(ON_KEY, () => readFlag(ON_KEY))
-  const [fullscreen, setFullscreen] = useState(false)
+  const [nativeFullscreen, setFullscreen] = useState(false)
+  const desktop = sideways === undefined
 
   useEffect(() => {
-    if (!enabled) return
+    if (!desktop) return
     const update = (): void => setFullscreen(!!stage.current && document.fullscreenElement === stage.current)
     document.addEventListener('fullscreenchange', update)
     return () => document.removeEventListener('fullscreenchange', update)
-  }, [stage, enabled])
+  }, [stage, desktop])
 
-  const showing = enabled && fullscreen && on
+  const fullscreen = sideways ?? nativeFullscreen
+  const showing = fullscreen && on && !hidden
 
   useLayoutEffect(() => {
     const el = pane.current
@@ -36,9 +48,9 @@ export function useChatOverlay(
     const home = el?.parentElement
     if (!el || !host || !home || !showing) return
     const next = el.nextSibling
-    host.moveBefore(el, null)
+    move(host, el, null)
     return () => {
-      if (el.isConnected && home.isConnected) home.moveBefore(el, next?.parentNode === home ? next : null)
+      if (el.isConnected && home.isConnected) move(home, el, next?.parentNode === home ? next : null)
     }
   }, [stage, pane, showing])
 
@@ -49,5 +61,5 @@ export function useChatOverlay(
     })
   }, [setOn])
 
-  return { fullscreen, showing, toggle }
+  return { fullscreen, on, showing, toggle }
 }

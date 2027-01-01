@@ -49,10 +49,11 @@ export function drag(from: Box, grip: Grip, dx: number, dy: number, screen: Scre
   return { x: left, y: top, w: right - left, h: bottom - top }
 }
 
-/** Top right, the width of the normal chat column and under half the height. */
+/** Top right, the width of the normal chat column and under half the height.
+ *  On a phone it starts below the player's top row of buttons (48px). */
 export function defaultBox(screen: Screen): Box {
   const w = 340 / screen.width
-  return fit({ x: 1 - w - 24 / screen.width, y: 0.08, w, h: 0.45 }, screen)
+  return fit({ x: 1 - w - 24 / screen.width, y: Math.max(0.08, 48 / screen.height), w, h: 0.45 }, screen)
 }
 
 export function loadBox(store: Store, screen: Screen): Box {

@@ -29,7 +29,7 @@
   text-shadow: 0 0 2px #000, 0 1px 3px rgb(0 0 0 / 0.9);
 }
 .chat.is-overlay .chat-log { scrollbar-color: transparent transparent; }
-.chat.is-overlay.is-awake:is(:hover, :active) .chat-log { scrollbar-color: rgb(255 255 255 / 0.4) transparent; }
+.chat.is-overlay:is([data-touched], .is-awake:is(:hover, :active)) .chat-log { scrollbar-color: rgb(255 255 255 / 0.4) transparent; }
 
 /* The bar keeps its space when hidden, so messages never jump. */
 .overlay-bar {
@@ -53,11 +53,13 @@
    chat, and go the moment it leaves: no fade, no waiting for the player's
    controls. A mouse resting on the chat still hides them with the controls.
    :active holds them through a slider drag that strays outside; :focus-visible
-   keeps the message box while typing, and the bar for the keyboard. */
+   keeps the message box while typing, and the bar for the keyboard.
+   The phone has no mouse: [data-touched] is a finger having been on the chat
+   last (ChatOverlayFrame.tsx). */
 .chat.is-overlay :is(.overlay-bar, .chat-foot) { opacity: 0; transition: none; }
-.chat.is-overlay.is-awake:is(:hover, :active) :is(.overlay-bar, .chat-foot),
+.chat.is-overlay:is([data-touched], .is-awake:is(:hover, :active)) :is(.overlay-bar, .chat-foot),
 .chat.is-overlay :is(.overlay-bar, .chat-foot):has(:focus-visible) { opacity: 1; }
-.chat.is-overlay.is-awake:is(:hover, :active) { outline: 1px solid rgb(255 255 255 / 0.25); }
+.chat.is-overlay:is([data-touched], .is-awake:is(:hover, :active)) { outline: 1px solid rgb(255 255 255 / 0.25); }
 
 .overlay-grip { position: absolute; z-index: 6; touch-action: none; }
 .overlay-grip.is-n, .overlay-grip.is-s { left: 12px; right: 12px; height: 6px; cursor: ns-resize; }

@@ -33,7 +33,7 @@ Twitch Interactive, Inc.
 - **Hide** chat (off screen, socket alive) is different from **Close** (socket dropped, message
   nodes freed, nothing downloaded)
 - The header shows bytes received, so the cost of leaving emotes on is a number rather than a claim
-- **Chat over a fullscreen video**, from the right-click menu or `C`: drag it anywhere, resize it from any edge, and set its background
+- **Chat over a fullscreen video**, from the right-click menu (press and hold on the phone, held sideways) or `C`: drag it anywhere, resize it from any edge, and set its background
   from none to solid
 
 **Favourites**

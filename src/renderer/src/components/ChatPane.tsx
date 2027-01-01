@@ -31,7 +31,7 @@ interface Props {
   onSignIn: () => void
   paneRef?: RefObject<HTMLElement | null>
   /** Set while chat floats over the fullscreen picture instead of sitting beside it. */
-  overlay?: { awake: boolean; onClose: () => void } | null
+  overlay?: { awake: boolean; touch: boolean; onClose: () => void } | null
 }
 
 const LABEL: Record<ChatState, string> = {
@@ -72,7 +72,7 @@ export function ChatPane(props: Props): React.JSX.Element {
 
   return (
     <aside className={`chat glass-panel${props.overlay ? ' is-overlay' : ''}${props.overlay?.awake ? ' is-awake' : ''}`} ref={props.paneRef}>
-      {props.overlay && props.paneRef && <ChatOverlayFrame pane={props.paneRef} onClose={props.overlay.onClose} />}
+      {props.overlay && props.paneRef && <ChatOverlayFrame pane={props.paneRef} touch={props.overlay.touch} onClose={props.overlay.onClose} />}
       {!props.overlay && <div className="chat-head">
         <button className="panel-toggle" type="button" onClick={props.onToggleCollapsed}
           onKeyDown={(event) => event.stopPropagation()}
